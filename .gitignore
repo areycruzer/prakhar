@@ -21,3 +21,5 @@ test-results/
 *.pth
 *.safetensors
 local-data/
+
+apps/web/public/vision/
