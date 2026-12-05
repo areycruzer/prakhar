@@ -2,7 +2,8 @@
 
 | Area | Working in this implementation | Remaining validation or expansion |
 |---|---|---|
-| Sixteen sports | Sport-specific events, metrics, review history, local sessions and discipline-specific interfaces | Tracking and model-assisted scoring for sports that currently use manual observations. |
+| Native Android | [APK and setup](../apps/android/README.md), CameraX, offline Lite and Full models, sampled review, fixed 2D zones, pinned pose, history, optional ARCore activity and [emulator checks](qa/ANDROID.md) | Real phone and AR anchor tests, sustained capture, recoverable video, on-device athlete records, spatially verified events and [native sport workflows](ANDROID-PLAN.md). |
+| Sixteen sports in the browser | Sport-specific events, metrics, review history, local sessions and discipline-specific interfaces | Tracking and model-assisted scoring for sports that currently use manual observations. |
 | Vision and measurement | Local recording, imported video, MediaPipe Full and Lite, sampled landmarks, visible-joint angle, rep proposals, sampled replay, Mediabunny source-frame inspection and manual floor checks | Reliable frame-time comparison on real devices, performance benchmark, independent physical agreement and per-sport model validation. A local detector worker and review screen support person and ball proposals. We ran the pinned CPU checkpoint on six synthetic video frames. |
 | Replay | Synthetic and captured movement tracks, constrained alignment, separate times, local track storage and estimated 3D | Sport-specific multi-view validation, richer interventions tied directly to video assets and athlete-authorized shared clips. |
 | Coach and athlete | Season records, plans, manual comparison, competition entries, review queue, athlete timelines, assessment stations, structured bilingual cues | Real longitudinal pilot and a validated contextual model. |
