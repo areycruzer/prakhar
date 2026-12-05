@@ -125,18 +125,25 @@ class MainActivity : ComponentActivity() {
             }
             rowHost.addView(line,LinearLayout.LayoutParams(-1,h.dp).apply { bottomMargin=8.dp })
         }
-        row(48, text("PRAKHAR",17,lime).apply { letterSpacing=.04f; maxLines=1 } to 1.2f,
-            btn("Sports") { launchSport() } to .9f,
-            btn("Athletes") { startActivity(Intent().setClassName(this, "org.prakhar.field.development.DevelopmentActivity")) } to 1f,
-            btn("History") { showHistory() } to 1f)
-        title = btn(sports[sport]+"  ▾") { chooseSport() }
-        task = text(labels[sport],19)
+        val compact = resources.configuration.screenWidthDp < 370 ||
+            resources.configuration.fontScale > 1.15f
+        fun Button.fitLabel() = apply {
+            maxLines=1
+            setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
+        row(48, text("PRAKHAR",if(compact) 13 else 17,lime)
+            .apply { letterSpacing=.02f; maxLines=1; typeface=Typeface.DEFAULT_BOLD } to 1.24f,
+            btn("Sports") { launchSport() }.fitLabel() to .9f,
+            btn("Athletes") { startActivity(Intent().setClassName(this, "org.prakhar.field.development.DevelopmentActivity")) }.fitLabel() to 1.07f,
+            btn("History") { showHistory() }.fitLabel() to .97f)
+        title = btn(sports[sport]+"  ▾") { chooseSport() }.fitLabel()
+        task = text(labels[sport],if(compact) 15 else 19).apply { maxLines=2 }
         row(48,task to 1.55f, title to 1.18f,btn("AR court") {
             pause()
             if (live) finishRun()
             camera?.unbindAll()
             arReview.launch(Intent(this,org.prakhar.field.ar.CourtActivity::class.java))
-        } to 1f)
+        }.fitLabel() to 1f)
         view=FieldView(this).apply {
             contentDescription="Analysis image. Tap to set a fixed two-dimensional target."
             mark = { zone ->
@@ -217,6 +224,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         row(54,start to 1f,btn("Import clip") { pause(); pick.launch(arrayOf("video/*")) } to 1f)
+        if(landscape) {
+            val sources=panel.getChildAt(panel.childCount-1)
+            panel.removeView(sources)
+            panel.addView(sources,0)
+            val tools=panel.getChildAt(panel.childCount-1)
+            panel.removeView(tools)
+            panel.addView(tools,1)
+        }
         setContentView(root)
         reset()
         if (intent.action==Intent.ACTION_VIEW && state==null) intent.data?.takeIf { it.scheme=="content" }?.let { openClip(it) }

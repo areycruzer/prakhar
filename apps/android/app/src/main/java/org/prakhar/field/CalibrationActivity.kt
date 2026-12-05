@@ -53,6 +53,7 @@ class CalibrationActivity : ComponentActivity() {
         val dimensions=LinearLayout(this)
         fun entry(label: String): EditText = EditText(this).apply {
             hint=label
+            contentDescription=label
             inputType=InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             setSingleLine()
             setTextColor(Color.WHITE)

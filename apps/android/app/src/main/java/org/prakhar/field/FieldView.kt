@@ -62,22 +62,27 @@ class FieldView(context: Context) : View(context) {
             c.line(b,h*.23f,w*1.04f,h*.87f,soft,1.2f)
             c.line(w*.112f,h*.48f,w*.888f,h*.48f,soft,1.2f)
             c.line(w/2,h*.23f,w/2,h*.48f,soft,1.2f)
+            val short=h < 185*density
+            val targetY=if(short) h*.53f else h*.60f
             for (i in 0..2) {
                 p.color=lime
                 p.style=if (i==0) Paint.Style.FILL else Paint.Style.STROKE
                 p.strokeWidth=1.5f*density
-                c.drawOval(w*.5f-(6+i*20)*density,h*.60f-(4+i*10)*density,
-                    w*.5f+(6+i*20)*density,h*.60f+(4+i*10)*density,p)
+                c.drawOval(w*.5f-(6+i*20)*density,targetY-(4+i*10)*density,
+                    w*.5f+(6+i*20)*density,targetY+(4+i*10)*density,p)
             }
             p.style=Paint.Style.FILL
             p.color=Color.WHITE
             p.textSize = 16*density
             p.typeface=Typeface.DEFAULT_BOLD
             p.textAlign=Paint.Align.CENTER
-            c.drawText("Frame one athlete",w/2,h*.81f,p)
-            p.color=soft
-            p.textSize=12*density
-            c.drawText("Keep the phone steady and feet in view",w/2,h*.81f+21*density,p)
+            val titleY=if(short) h-15*density else h*.81f
+            c.drawText("Frame one athlete",w/2,titleY,p)
+            if(!short) {
+                p.color=soft
+                p.textSize=12*density
+                c.drawText("Keep the phone steady and feet in view",w/2,(titleY+21*density).coerceAtMost(h-8*density),p)
+            }
         }
         fun x(v: Float) = bounds.left + v*bounds.width()
         fun y(v: Float) = bounds.top + v*bounds.height()
