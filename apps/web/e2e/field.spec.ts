@@ -119,6 +119,7 @@ test('TCX rejects invalid inputs, previews two laps and stores only the reviewed
   await expect(page.getByText('Total · 163.00 s')).toBeVisible()
   await expect(page.locator('.sp-log summary')).toContainText('0 changes')
   await page.getByRole('button',{name:'Import into latest run'}).tap()
+  await expect(page.locator('.sp-log [role=status]')).toHaveText('Saved on this device')
   await page.reload()
   await expect(page.locator('.sp-metrics')).toContainText('2:43')
   await expect(page.locator('.sp-log summary')).toContainText('1 change')

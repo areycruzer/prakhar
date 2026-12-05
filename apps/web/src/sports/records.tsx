@@ -41,8 +41,13 @@ type Merge<T> = (base: T, proposed: T, saved: T) => T | null
 // Serialize read/check/write across tabs where Web Locks is available. Older
 // browsers still reject a stale snapshot when the competing write has landed.
 export function withRecordLock(key: string, write: () => void, failed: () => void) {
-  if (navigator.locks) void navigator.locks.request(key, write).catch(failed)
-  else write()
+  if (!navigator.locks) { write(); return }
+  // A reload can otherwise cancel a write while a second tab holds the lock.
+  function warn(event: BeforeUnloadEvent) { event.preventDefault() }
+  window.addEventListener('beforeunload', warn)
+  void navigator.locks.request(key, write).catch(failed).finally(() => {
+    window.removeEventListener('beforeunload', warn)
+  })
 }
 
 export function useSportRecord<T>(sample: T, blank: T, valid: (data: T) => boolean, measure: (data: T) => Metric, merge?: Merge<T>) {

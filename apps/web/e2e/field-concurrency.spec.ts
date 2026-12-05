@@ -93,3 +93,25 @@ test('reviewed feedback is bound to its own language, provider and revision',asy
   await expect(page.getByText('Revision 2 · Hindi.')).toBeVisible()
   await expect(feedback).toHaveCount(0)
 })
+
+test('an interrupted write warns while another tab holds the lock, then acknowledges the save',async({page,context})=>{
+  const blocker=await context.newPage()
+  await openPair(page,blocker,'cricket')
+  await blocker.evaluate(async()=>{
+    await new Promise<void>(ready=>{
+      void navigator.locks.request('prakhar:sport:v1:cricket:example',()=>{
+        ready()
+        return new Promise<void>(resolve=>window.addEventListener('test-release',()=>resolve(),{once:true}))
+      })
+    })
+  })
+  await click(page,'Confirm outside')
+  await expect(page.locator('.sp-log [role=status]')).toHaveText('Saving…')
+  const guarded=()=>page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  expect(await guarded()).toBe(true)
+  await blocker.evaluate(()=>window.dispatchEvent(new Event('test-release')))
+  await saved(page)
+  expect(await guarded()).toBe(false)
+  await page.reload()
+  await expect(page.locator('.sp-metrics dd').first()).toHaveText('7/12')
+})
