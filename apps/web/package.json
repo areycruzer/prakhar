@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build && node scripts/precache.mjs",
     "check": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "vision:prepare": "node scripts/prepare-vision.mjs"
+    "vision:prepare": "node scripts/prepare-vision.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.35",
@@ -20,6 +21,7 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.180.0",

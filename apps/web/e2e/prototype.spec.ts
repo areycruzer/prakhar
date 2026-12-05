@@ -1,0 +1,40 @@
+import { expect,test } from '@playwright/test'
+
+test('switches among sixteen sports and opens the presentation',async({page})=>{
+  await page.goto('/#sports')
+  await expect(page.locator('.catalog-tile')).toHaveCount(16)
+  await page.getByRole('textbox',{name:'Search sports'}).fill('volleyball')
+  await expect(page.locator('.catalog-tile')).toHaveCount(1)
+  await page.locator('.catalog-tile').click()
+  await expect(page).toHaveURL(/#sports\/volleyball/)
+  await page.goto('/#demo')
+  await expect(page.getByRole('heading',{name:'Match day to Monday practice'})).toBeVisible()
+  await page.getByRole('button',{name:'Samarth',exact:true}).click()
+  await expect(page.locator('.demo-cue')).toContainText('Noor')
+})
+
+test('persists cricket confirmation and can reload offline',async({page,context})=>{
+  await page.goto('/#sports/cricket')
+  await expect(page.getByText('8/12',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Confirm outside',exact:true}).click()
+  await expect(page.getByText('7/12',{exact:true})).toBeVisible()
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller)
+  await context.setOffline(true)
+  await page.reload({waitUntil:'domcontentloaded'})
+  await expect(page.getByText('7/12',{exact:true})).toBeVisible()
+  await page.goto('/#sports')
+  await expect(page.locator('.catalog-tile')).toHaveCount(16)
+  await context.setOffline(false)
+})
+
+test('traverses tracking proposals and exposes the mobile navigation',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await page.goto('/')
+  await page.getByRole('button',{name:'Open navigation'}).click()
+  await page.getByRole('link',{name:'Tracking review',exact:true}).click()
+  await expect(page.getByRole('heading',{name:'Tracking review',exact:true})).toBeVisible()
+  await page.getByLabel('Review frame').fill('12')
+  await expect(page.getByText('Frame 12 · 2 proposals',{exact:true})).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390)
+})

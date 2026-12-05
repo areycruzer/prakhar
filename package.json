@@ -7,6 +7,7 @@
     "dev": "pnpm --filter @prakhar/web dev",
     "build": "pnpm --filter @prakhar/web build",
     "check": "pnpm --filter @prakhar/web check",
-    "test": "pnpm --filter @prakhar/web test"
+    "test": "pnpm --filter @prakhar/web test",
+    "test:e2e": "pnpm --filter @prakhar/web test:e2e"
   }
 }
