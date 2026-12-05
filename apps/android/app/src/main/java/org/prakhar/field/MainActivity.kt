@@ -96,7 +96,12 @@ class MainActivity : ComponentActivity() {
         title = btn(sports[sport]+"  ▾") { chooseSport() }
         row(48, text("PRAKHAR",21,lime).apply { letterSpacing=.07f } to 1.5f, title to 1.4f, btn("History") { showHistory() } to 1f)
         task = text(labels[sport],24)
-        root.addView(task,LinearLayout.LayoutParams(-1,42.dp))
+        row(48,task to 2.7f,btn("AR court") {
+            pause()
+            if (live) finishRun()
+            camera?.unbindAll()
+            startActivity(Intent(this,org.prakhar.field.ar.CourtActivity::class.java))
+        } to 1f)
         view=FieldView(this).apply {
             contentDescription="Analysis image. Tap to set a fixed two-dimensional target."
             mark = { zone ->
