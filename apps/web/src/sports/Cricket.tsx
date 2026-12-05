@@ -15,10 +15,21 @@ export function targetScore(balls: Ball[]) {
   const pending = balls.filter(b => b.call === 'Unresolved').length
   return fraction('Target-zone deliveries', balls.filter(b => b.call === 'Inside').length, balls.length - pending, pending, 8)
 }
+// Each delivery has a stable slot. Merge independent reviews only. A different
+// call on the same slot requires a reviewer, even if both scores would match.
+function mergeDeliveries(base: Ball[], proposed: Ball[], saved: Ball[]) {
+  const next = [...saved]
+  for (const [i, ball] of proposed.entries()) {
+    if (JSON.stringify(ball) === JSON.stringify(base[i])) continue
+    if (JSON.stringify(saved[i]) !== JSON.stringify(base[i])) return null
+    next[i] = ball
+  }
+  return next
+}
 const position = (p: Position | null) => p ? p.join(', ') + '%' : 'No map mark'
 const status = (b: Ball) => b.call + (b.flagged ? ' · flagged' : '')
 export default function Cricket() {
-  const { data, save, history, isExample } = useSportRecord(sample, blank, valid, targetScore)
+  const { data, save, history, isExample } = useSportRecord(sample, blank, valid, targetScore, mergeDeliveries)
   const [selected, setSelected] = useState(isExample ? 7 : 0)
   const [draft, setDraft] = useState<Position | null>(null)
   const ball = data[selected]
