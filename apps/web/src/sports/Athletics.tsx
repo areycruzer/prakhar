@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { readTcx } from './tcx'
 import { Choice, Heading, Metrics, real, replaceAt, timeLabel, useSportRecord } from './records'
 
 export type Run = { first: number | null; finish: number | null; source: string }
@@ -6,15 +7,48 @@ const sources = ['Stopwatch', 'Timing sheet', 'Video review']
 const empty: Run = { first: null, finish: null, source: sources[0] }
 const example: Run[] = [{ first: 74, finish: 160, source: sources[1] }, { first: 78, finish: 160, source: sources[1] }]
 export const gap = (run: Run) => run.first === null || run.finish === null ? null : +Math.abs(run.finish - 2 * run.first).toFixed(2)
-const valid = (runs: Run[]) => runs.length === 2 && runs.every(r => sources.includes(r.source) &&
+const valid = (runs: Run[]) => runs.length === 2 && runs.every(r => (sources.includes(r.source) || r.source === 'TCX import') &&
   (r.finish === null ? r.first === null : real(r.finish, 0.01) && (r.first === null || real(r.first, 0.01) && r.first < r.finish)))
 const clock = (v: number | null) => v === null ? '—' : Math.floor(v / 60) + ':' + (v % 60).toFixed(2).padStart(5, '0').replace(/\.00$/, '')
 const names = ['Earlier', 'Latest']
 
-function RunEditor({ run, commit }: { run: Run; commit: (run: Run) => void }) {
+function TcxImport({ target, commit }: { target: string; commit: (run: Run) => void }) {
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof readTcx>> | null>(null)
+  const [issue, setIssue] = useState('')
+  const [loading, setLoading] = useState(false)
+  return <details>
+    <summary>Import TCX timing file</summary>
+    <div className="sp-form">
+      <p>One activity with two laps of 395–405 m each. Up to 2 MiB. Only reviewed times are saved.</p>
+      <label>TCX file for {target.toLowerCase()} run<input type="file" accept=".tcx" disabled={loading} onChange={async e => {
+        const file = e.currentTarget.files?.[0]
+        if (!file) return
+        e.currentTarget.value = ''
+        setPreview(null); setIssue(''); setLoading(true)
+        try { setPreview(await readTcx(file)) }
+        catch (error) { setIssue(error instanceof Error ? error.message : 'Unable to read the file.') }
+        finally { setLoading(false) }
+      }}/></label>
+      {loading && <p role="status">Reading lap times…</p>}
+      {issue && <p role="alert" className="sp-error">{issue}</p>}
+      {preview && <>
+        <div className="sp-note" role="status">Lap 1 · {preview.distances[0]} m · {timeLabel(preview.first)}<br/>
+          Lap 2 · {preview.distances[1]} m · {timeLabel(preview.second)}<br/>
+          <strong>Total · {timeLabel(preview.finish)}</strong>
+        </div>
+        <div className="sp-inline"><button type="button" className="sp-primary" onClick={() => {
+          commit({ first:preview.first, finish:preview.finish, source:'TCX import' })
+          setPreview(null)
+        }}>Import into {target.toLowerCase()} run</button><button type="button" onClick={() => setPreview(null)}>Discard</button></div>
+      </>}
+    </div>
+  </details>
+}
+
+function RunEditor({ run, commit, target }: { run: Run; target: string; commit: (run: Run) => void }) {
   const [first, setFirst] = useState(String(run.first ?? ''))
   const [finish, setFinish] = useState(String(run.finish ?? ''))
-  const [source, setSource] = useState(run.source)
+  const [source, setSource] = useState(run.source === 'TCX import' ? 'Timing sheet' : run.source)
   const [start, setStart] = useState<number | null>(null)
   const [elapsed, setElapsed] = useState(0)
   useEffect(() => {
@@ -24,7 +58,7 @@ function RunEditor({ run, commit }: { run: Run; commit: (run: Run) => void }) {
   }, [start])
   const proposed: Run = { first: first ? +first : null, finish: finish ? +finish : null, source }
   const problem = finish && !valid([proposed, empty])
-  return <form className="sp-form" onSubmit={e => { e.preventDefault(); if (finish && !problem && start === null) commit(proposed) }}>
+  return <>{start === null && <TcxImport target={target} commit={commit}/>}<form className="sp-form" onSubmit={e => { e.preventDefault(); if (finish && !problem && start === null) commit(proposed) }}>
     <label>Timing source<select value={source} disabled={start !== null} onChange={e => setSource(e.target.value)}>{sources.map(s => <option key={s}>{s}</option>)}</select></label>
     {source === sources[0] && <div className="sp-inline">{start === null ?
       <button className="sp-secondary" type="button" onClick={() => { setFirst(''); setFinish(''); setElapsed(0); setStart(performance.now()) }}>Start clock</button> :
@@ -40,7 +74,7 @@ function RunEditor({ run, commit }: { run: Run; commit: (run: Run) => void }) {
     </div>
     {problem && <p className="sp-error" role="alert">The finish must follow the 400 m split.</p>}
     <button className="sp-primary" disabled={!!problem || !finish || start !== null}>Save time</button>
-  </form>
+  </form></>
 }
 
 export default function Athletics() {
@@ -69,7 +103,7 @@ export default function Athletics() {
         {show && latest !== null && old !== null && <p className="sp-note">The lap gap {latest === old ? 'stayed the same' : (latest < old ? 'narrowed' : 'widened') + ' by ' + +Math.abs(old - latest).toFixed(2) + ' s'}. {data[0].finish === data[1].finish ? 'The finish time stayed the same.' : ''}</p>}
       </div>
       <div className="sp-panel"><h3>Timing record</h3><Choice label="Run to edit" options={names} value={selected} onChange={setSelected}/>
-        <RunEditor key={selected} run={data[selected]} commit={r => {
+        <RunEditor key={selected + JSON.stringify(data[selected])} target={names[selected]} run={data[selected]} commit={r => {
           const prev = data[selected]
           save(replaceAt(data, selected, r), names[selected] + ' · 400 m / 800 m · ' + timeLabel(prev.first) + ' / ' + timeLabel(prev.finish) + ' → ' + timeLabel(r.first) + ' / ' + timeLabel(r.finish) + ' · ' + r.source)
           setShow(true)
