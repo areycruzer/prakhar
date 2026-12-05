@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     private var camera: ProcessCameraProvider? = null
     @Volatile private var generation = 0
     private var live = false
+    private var clipSource = false
     private var running = false
     private var playing = false
     private var sport = 0
@@ -124,7 +125,21 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(scrub,LinearLayout.LayoutParams(-1,48.dp))
         metrics = List(3) { text("—",18).apply { gravity=Gravity.CENTER } }
-        row(38,*metrics.map { it to 1f }.toTypedArray())
+        row(48,*metrics.map { it to 1f }.toTypedArray())
+        metrics[2].setOnClickListener {
+            if (!running) {
+                val events = when {
+                    !save.isEnabled -> emptyList()
+                    sport==4 -> cycleIndices(tracks)
+                    view.target!=null -> entries(tracks,view.target!!).map { time -> tracks.indexOfFirst { it.time==time } }
+                    else -> emptyList()
+                }
+                if (events.isNotEmpty()) {
+                    pause()
+                    show(events.firstOrNull { it>scrub.progress } ?: events.first())
+                }
+            }
+        }
         status = text("",13,soft)
         root.addView(status,LinearLayout.LayoutParams(-1,50.dp))
         play = btn("Play") { if (playing) pause() else playTrack() }
@@ -191,8 +206,10 @@ class MainActivity : ComponentActivity() {
     }
     private fun refresh() {
         val visible=tracks.count(::usable)
+        val ambiguous=tracks.any { it.multiple }
+        val eligible=canReview(visible,tracks.size,ambiguous)
         val s=tracks.getOrNull(scrub.progress)
-        view.sample=if (running || canReview(visible,tracks.size)) s else null
+        view.sample=if ((running && !ambiguous) || eligible) s else null
         start.text=if(live) "Stop & review" else "Live camera"
         play.text=if(playing) "Pause" else "Play"
         ghost.text=if(view.ghost!=null) "Unpin" else "Pin pose"
@@ -200,29 +217,29 @@ class MainActivity : ComponentActivity() {
         scrub.enable(!running && tracks.size>1)
         play.enable(!running && tracks.size>1)
         ghost.enable(view.ghost!=null || (view.sample!=null && s!=null && usable(s)))
-        save.enable(!running && s!=null && usable(s) && canReview(visible,tracks.size))
+        save.enable(!running && s!=null && usable(s) && eligible)
         val zone=view.target
         metrics[0].text=s?.let { String.format(Locale.US,"%.2f s",it.time/1000.0) } ?: "Time"
         metrics[1].text=if(tracks.isEmpty()) "Visible" else "$visible/${tracks.size} seen"
         metrics[2].text=when {
             sport==5 -> "Upper body"
-            sport==4 && !canReview(visible,tracks.size) -> "— cycles"
-            zone!=null && !canReview(visible,tracks.size) -> "— entries"
-            sport==4 -> "${reps(tracks.map { it.knee() })} cycles"
+            sport==4 && !eligible -> "— cycles"
+            zone!=null && !eligible -> "— entries"
+            sport==4 -> "${cycleIndices(tracks).size} cycles"
             zone!=null -> "${entries(tracks,zone).size} entries"
             else -> view.sample?.knee()?.let { "$it° knee" } ?: "— knee"
         }
         view.invalidate()
         status.text=when {
             s==null -> "Open a clip or start the camera to review movement."
-            !running && !canReview(visible,tracks.size) -> "Too few usable samples. Retake with one athlete clearly in view."
-            s.multiple -> "Multiple people detected. Isolate one athlete."
+            ambiguous -> "Multiple people detected. Isolate one athlete and retake."
+            !running && !eligible -> "Too few usable samples. Retake with one athlete clearly in view."
             !usable(s) -> "No clear ${if (sport==5) "upper body" else "leg view"}. Reframe or choose another sample."
             view.ghost!=null -> "Blue is the pinned pose. Compare only from a fixed camera."
             sport==5 -> "Review visible arm movement. No lower-body score."
-            sport==4 -> "Estimated cycles only. Review each bend in a side view."
+            sport==4 -> "Estimated from this clip’s angle range. Tap the count to review."
             zone==null -> "Tap the image to mark a fixed target for ankle entries."
-            else -> "2D ankle entries for review. Move the target with a tap."
+            else -> "2D entries only. Tap the count to replay or the image to move the target."
         }
     }
     private fun finishRun() {
@@ -264,6 +281,7 @@ class MainActivity : ComponentActivity() {
     private fun openCamera() {
         reset()
         val id=generation
+        clipSource=false
         running=true
         live=true
         view.live=true
@@ -304,6 +322,7 @@ class MainActivity : ComponentActivity() {
         reset()
         val id=generation
         running=true
+        clipSource=true
         status.text="Opening local video…"
         executor.execute {
             val decoder=MediaMetadataRetriever()
@@ -330,7 +349,7 @@ class MainActivity : ComponentActivity() {
                         finishRun()
                         show(tracks.indexOfFirst(::usable).coerceAtLeast(0))
                         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-                            android.util.Log.i("FieldQA","samples=${tracks.size} usable=${tracks.count(::usable)} cycles=${reps(tracks.map { it.knee() })} size=${thumbs.first().width}x${thumbs.first().height} min=${tracks.mapNotNull { it.knee() }.minOrNull()}")
+                            android.util.Log.i("FieldQA","samples=${tracks.size} usable=${tracks.count(::usable)} eligible=${save.isEnabled} multiple=${tracks.count { it.multiple }} cycles=${cycleIndices(tracks).size} size=${thumbs.first().width}x${thumbs.first().height}")
                         }
                         if (duration>15000) status.text = "Only the first 15 seconds were sampled. Check visibility."
                     }
@@ -341,7 +360,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun saveReview() {
         pause()
-        val summary = "${sports[sport]} · ${metrics[1].text} · ${metrics[2].text}\nSample at ${metrics[0].text} · ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date())}"
+        val summary = "${if (clipSource) "Clip" else "Camera"} · ${sports[sport]} · ${metrics[1].text} · ${metrics[2].text}\nSample at ${metrics[0].text} · ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date())}"
         AlertDialog.Builder(this).setTitle("Save observation?").setMessage("$summary\n\nOnly this summary is saved on this phone. Video and landmarks stay in memory.")
             .setPositiveButton("Save") { _,_ ->
                 history.edit().putString(System.currentTimeMillis().toString(),summary).apply()

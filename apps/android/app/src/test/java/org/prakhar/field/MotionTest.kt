@@ -38,11 +38,16 @@ class MotionTest {
         assertTrue(full.containsAll(idx))
     }
     @Test fun countCompleteVisibleCyclesOnly() {
-        assertEquals(2,reps(listOf(160,100,160,98,170,80)))
-        assertEquals(0,reps(listOf(100,160,90,null,160)))
+        fun count(vararg a: Int?) = cycles(a.toList(),a.indices.map { it*100L }).size
+        assertEquals(2,count(160,113,115,160,117,110,160,110,111))
+        assertEquals(0,count(100,160,100,90,null,160))
+        assertEquals(0,count(172,168,171,167,170,172))
+        assertEquals(0,count(174,173,85,170,165,174))
+        assertTrue(cycles(listOf(165,116,111,160,170), listOf(0L,100L,200L,1500L,1600L)).isEmpty())
     }
     @Test fun sparseFalseDetectionsCannotBeSaved() {
         assertFalse(canReview(3,50))
+        assertFalse(canReview(20,30,true))
         assertFalse(canReview(0,45))
         assertFalse(canReview(4,4))
         assertTrue(canReview(65,65))

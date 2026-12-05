@@ -29,19 +29,41 @@ data class Sample(val time: Long, val points: List<Joint>, val aspect: Float, va
     }
 }
 
-fun reps(angles: List<Int?>): Int {
+/** Count visible changes in the projected angle, never assign a squat quality grade.
+ * Two consecutive low samples suppress spikes. Gaps break a partial movement. */
+fun cycles(angles: List<Int?>, times: List<Long>): List<Int> {
+    require(angles.size == times.size)
+    val sorted = angles.filterNotNull().sorted()
+    if (sorted.size < 5) return emptyList()
+    val low = sorted[(sorted.lastIndex * .1).roundToInt()]
+    val high = sorted[(sorted.lastIndex * .9).roundToInt()]
+    val span = high - low
+    if (span < 35) return emptyList()
+    val raised = high - span * .20
+    val lowered = low + span * .25
+    val returns = mutableListOf<Int>()
     var ready = false
     var bent = false
-    var count = 0
-    angles.forEach { angle ->
-        when {
-            angle == null -> { ready = false; bent = false }
-            angle >= 155 -> { if (ready && bent) count++; ready = true; bent = false }
-            ready && angle <= 105 -> bent = true
+    var lowRun = 0
+    angles.forEachIndexed { i, angle ->
+        if (angle == null || (i > 0 && times[i]-times[i-1] > 500)) {
+            ready = false
+            bent = false
+            lowRun = 0
         }
+        if (angle == null) return@forEachIndexed
+        if (angle >= raised) {
+            if (ready && bent) returns.add(i)
+            ready = true
+            bent = false
+        }
+        lowRun = if (ready && angle <= lowered) lowRun+1 else 0
+        if (lowRun >= 2) bent = true
     }
-    return count
+    return returns
 }
+
+fun cycleIndices(samples: List<Sample>) = cycles(samples.map { it.knee() },samples.map { it.time })
 
 // A missing ankle breaks the chain. A new entry needs two outside and two inside samples.
 fun entries(samples: List<Sample>, target: Target): List<Long> {
@@ -70,4 +92,4 @@ fun sparseIndex(pts: List<Long>): List<Long> {
 }
 
 // Conservative review eligibility for this prototype, not an athlete quality score.
-fun canReview(visible: Int, total: Int) = visible >= 5 && visible * 2 >= total
+fun canReview(visible: Int, total: Int, multiple: Boolean=false) = !multiple && visible >= 5 && visible * 2 >= total
