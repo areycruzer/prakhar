@@ -1,0 +1,53 @@
+package org.prakhar.field
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class MotionTest {
+    private fun foot(time: Long,x: Float,hidden: Boolean = false): Sample {
+        val p = MutableList(33){ Joint(.2f,.2f,0f) }
+        p[27] = Joint(x,.5f,if (hidden) .1f else 1f)
+        p[28] = Joint(.9f,.5f,1f)
+        return Sample(time,p,1f)
+    }
+    private val target=Target(.5f,.5f)
+    @Test fun twoOutsideThenTwoInside() {
+        val list=listOf(.8f,.8f,.5f,.5f,.5f,.7f,.7f,.5f,.5f).mapIndexed { i,x -> foot(i*100L,x) }
+        assertEquals(listOf(200L,700L),entries(list,target))
+    }
+    @Test fun hiddenAndGapsBreakSequence() {
+        val outside=listOf(foot(0,.8f),foot(100,.8f))
+        assertTrue(entries(outside+listOf(foot(200,.5f,true),foot(300,.5f),foot(400,.5f)),target).isEmpty())
+        assertTrue(entries(outside+listOf(foot(800,.5f),foot(900,.5f)),target).isEmpty())
+    }
+    @Test fun lowConfidenceGivesUnknown() {
+        assertNull(foot(10,.5f,true).inside(target))
+        assertNull(foot(10,.5f).knee())
+    }
+    @Test fun targetMatchesRenderedCircle() {
+        assertFalse(target.contains(Joint(.6f,.5f,1f),2f))
+        assertTrue(target.contains(Joint(.6f,.5f,1f),1f))
+    }
+    @Test fun noInventedTimes() {
+        assertEquals(listOf(0L,123L,214L),sparseIndex(listOf(214L,0L,123L,0L,-1L,15_000_000L)))
+        assertEquals(65,sparseIndex((0L..64L).map { it*200000 }).size)
+        val full=(0L..479L).map { it*30000 }
+        val idx=sparseIndex(full)
+        assertEquals(90,idx.distinct().size)
+        assertEquals(full.last(),idx.last())
+        assertTrue(full.containsAll(idx))
+    }
+    @Test fun countCompleteVisibleCyclesOnly() {
+        assertEquals(2,reps(listOf(160,100,160,98,170,80)))
+        assertEquals(0,reps(listOf(100,160,90,null,160)))
+    }
+    @Test fun planarAngle() {
+        val p=MutableList(33) { Joint(.1f,.3f,0f) }
+        p[23]=Joint(.1f,.1f,1f)
+        p[25]=Joint(.1f,.6f,1f)
+        p[27]=Joint(.35f,.1f,1f)
+        assertEquals(45,Sample(0,p,2f).knee())
+        p[25]=Joint(.1f,.6f,.59f)
+        assertNull(Sample(0,p,2f).knee())
+    }
+}
