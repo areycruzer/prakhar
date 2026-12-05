@@ -30,7 +30,7 @@ self.addEventListener('fetch', event => {
       return response;
     }));
   } else if (path.startsWith('assets/') || assets.includes('./'+path)) {
-    event.respondWith(caches.open(shell).then(cache => cache.match(request)).then(cached => cached || fetch(request)));
+    event.respondWith(caches.open(shell).then(cache => cache.match(request, { ignoreVary: true })).then(cached => cached || fetch(request)));
   }
 });`
 await writeFile(new URL('sw.js',dist),body)
