@@ -1,0 +1,9 @@
+# Optional runtime only. Tests use the standard library.
+av==17.0.0
+numpy==1.26.4
+pillow>=11.3,<13
+norfair==2.3.0
+torch==2.8.0
+torchvision==0.23.0
+transformers==4.53.3
+safetensors>=0.5.3,<1
