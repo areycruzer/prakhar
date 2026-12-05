@@ -30,6 +30,8 @@ jobs:
         working-directory: apps/api
   android:
     runs-on: ubuntu-latest
+    env:
+      PRAKHAR_CI_CENTRAL_MIRROR: "true"
     defaults:
       run:
         working-directory: apps/android
