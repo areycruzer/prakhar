@@ -1,19 +1,21 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Activity, ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, Aperture, CalendarDays, ChevronsUpDown, CircleHelp, ClipboardList, Dumbbell, Globe2, House, LayoutGrid, Menu, ScanLine, Search, Settings, ShieldCheck, Target, Timer, UsersRound, WifiOff, X } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, Aperture, CalendarDays, ChevronsUpDown, CircleHelp, ClipboardList, Dumbbell, Globe2, House, LayoutGrid, Menu, RefreshCw, ScanLine, Search, Settings, ShieldCheck, Target, Timer, UsersRound, WifiOff, X } from 'lucide-react'
 
 const SportWorkspace = lazy(() => import('./sports/SportWorkspace'))
 const Workflows = lazy(() => import('./workflows/Workflows'))
 const Studio = lazy(() => import('./studio/Studio'))
+const Calibration = lazy(() => import('./calibration/Calibration'))
+const SyncDesk = lazy(() => import('./sync/SyncDesk'))
 const Sports = lazy(() => import('./Sports'))
 const names = {
   today: 'Overview', sports: 'Sports explorer', studio: 'Gati Lab', athlete: 'Athletes',
   coach: 'Coaching', fitness: 'Assessment day', samarth: 'Samarth', officials: 'Officials',
-  settings: 'Settings',
+  settings: 'Settings', sync: 'Review sync', calibration: 'Floor calibration',
 }
 type Page = keyof typeof names
 type Lang = 'en' | 'hi'
 type NavItem = [Page, string, typeof House]
-const main: NavItem[] = [['today', 'अवलोकन', House], ['sports', 'खेल चुनें', LayoutGrid], ['studio', 'गति लैब', ScanLine], ['fitness', 'आकलन', ClipboardList]]
+const main: NavItem[] = [['today', 'अवलोकन', House], ['sports', 'खेल चुनें', LayoutGrid], ['studio', 'गति लैब', ScanLine], ['calibration', 'फ़र्श माप', Aperture], ['fitness', 'आकलन', ClipboardList]]
 const team: NavItem[] = [['athlete', 'खिलाड़ी', UsersRound], ['coach', 'प्रशिक्षण', Target], ['samarth', 'समर्थ', ShieldCheck], ['officials', 'अधिकारी', Activity]]
 const featured = [
   { id: 'athletics', name: 'Athletics', prompt: 'Review 800 m pacing', mark: '12 s → 4 s', icon: Timer, tone: 'cyan' },
@@ -43,8 +45,24 @@ function Brand() {
   return <><span className="brand-mark"><AudioLines size={24} strokeWidth={2.8} /></span><span><strong>Prakhar<span className="brand-dot">.</span></strong><small>Khel Pratibha Lab</small></span></>
 }
 
+function featuredMetrics() {
+  return Object.fromEntries(featured.map(({id,mark})=>{
+    try{
+      const result=JSON.parse(localStorage.getItem('prakhar:sport-summary:'+id)??'null') as {value?:unknown}|null
+      return [id,typeof result?.value==='string'?result.value:mark]
+    }catch{return [id,mark]}
+  }))
+}
+
 function Overview({ language }: { language: Lang }) {
   const hindi = language === 'hi'
+  const [marks,setMarks]=useState(featuredMetrics)
+  useEffect(()=>{
+    const update=()=>setMarks(featuredMetrics())
+    addEventListener('prakhar:sport-update',update)
+    addEventListener('storage',update)
+    return ()=>{removeEventListener('prakhar:sport-update',update);removeEventListener('storage',update)}
+  },[])
   return <div className="overview">
     <div className="page-intro"><div><div className="eyebrow">PRAKHAR ACADEMY <span> / </span> DEMO</div><h1>{hindi ? 'आज का प्रशिक्षण' : 'Training overview'}</h1><p>{hindi ? 'आज के सत्र और अगली तैयारी।' : 'Today’s sessions, reviews and follow-ups across your academy.'}</p></div><a className="primary-button" href="#studio"><ScanLine size={17} /> {hindi ? 'कैमरा खोलें' : 'Open capture studio'}</a></div>
     <div className="overview-lead">
@@ -64,10 +82,10 @@ function Overview({ language }: { language: Lang }) {
       </section>
     </div>
     <div className="section-title"><div><h2>{hindi ? 'खेल कार्यस्थल' : 'Sport workspaces'}</h2><p>Open the relevant evidence and pick up where the coach left off.</p></div><a className="text-link" href="#sports">All 16 sports <ArrowRight size={16}/></a></div>
-    <div className="dashboard-sports">{featured.map(({ id,name,prompt,mark,icon: Icon,tone }) =>
+    <div className="dashboard-sports">{featured.map(({ id,name,prompt,icon: Icon,tone }) =>
       <a className={'sport-tile '+tone} href={'#sports/'+id} key={id}>
         <div className="sport-tile-top"><span className={'tile-icon '+tone}><Icon size={20} /></span><ArrowUpRight size={17} /></div>
-        <span className="sport-value">{mark}</span><b>{name}</b><small>{prompt}</small>
+        <span className="sport-value">{marks[id]}</span><b>{name}</b><small>{prompt}</small>
       </a>)}</div>
     <section className="facility-banner"><span className="tile-icon lime"><ShieldCheck size={19}/></span><div><h3>Training access</h3><p>Noor attended all eight accessible sessions. Review the four that the venue could not support.</p></div><a href="#samarth" className="text-link">Review access <ArrowRight size={16}/></a></section>
   </div>
@@ -105,13 +123,13 @@ export default function App() {
     <aside className={'sidebar'+(mobileMenu?' open':'')}><a className="brand" href="#today"><Brand/></a>
       <div className="academy-chip"><span className="academy-icon"><Dumbbell size={17}/></span><span><b>Academy workspace</b><small>Uttar Pradesh · Demo</small></span><ChevronsUpDown size={14}/></div>
       <nav aria-label="Main navigation"><div className="nav-group">{language==='hi'?'कार्यस्थल':'WORKSPACE'}</div>{nav(main)}<div className="nav-group spaced">{language==='hi'?'विकास':'DEVELOPMENT'}</div>{nav(team)}</nav>
-      <div className="sidebar-end"><nav aria-label="Settings">{nav([['settings','सेटिंग्स',Settings]])}</nav><a href="#settings" className="account"><span>PS</span><div><b>Prakhar staff</b><small>Demo workspace</small></div><CircleHelp size={17}/></a></div>
+      <div className="sidebar-end"><nav aria-label="Settings">{nav([['sync','सिंक',RefreshCw],['settings','सेटिंग्स',Settings]])}</nav><a href="#settings" className="account"><span>PS</span><div><b>Prakhar staff</b><small>Demo workspace</small></div><CircleHelp size={17}/></a></div>
     </aside>
     <div className="app-work">
       <header className="topbar"><div className="crumb"><button aria-label="Open navigation" className="icon-button mobile-open" onClick={()=>setMobileMenu(v=>!v)}><Menu size={22}/></button><span>Academy</span><span>/</span><b>{names[route.page]}</b></div>
       <div className="top-actions"><span className="connection">{online?<span className="status-light"/>:<WifiOff size={15}/>} {online?'Local workspace':'Offline'}</span><button className="top-action" onClick={()=>setSearch(true)} aria-label="Search workspaces"><Search size={18}/><span>Search</span><kbd>⌘ K</kbd></button><button className="top-action language" onClick={()=>setLanguage(v=>v==='en'?'hi':'en')} aria-label="Switch language"><Globe2 size={16}/>{language==='en'?'EN':'हिंदी'}</button></div></header>
       <main className={'app-content '+(route.page==='studio'?'studio-content':'')} id="main-content"><Suspense fallback={<p role="status" className="loading">Opening workspace…</p>}>
-        {route.page==='today'?<Overview language={language}/>:route.page==='sports'?(route.sport?<><a className="back-link" href="#sports"><ArrowLeft size={17}/> Sports explorer</a><SportWorkspace key={route.sport} sportId={route.sport}/></>:<Sports/>):route.page==='studio'?<Studio/>:<Workflows key={route.page} page={route.page} language={language}/>}
+        {route.page==='today'?<Overview language={language}/>:route.page==='sports'?(route.sport?<><a className="back-link" href="#sports"><ArrowLeft size={17}/> Sports explorer</a><SportWorkspace key={route.sport} sportId={route.sport}/></>:<Sports/>):route.page==='studio'?<Studio/>:route.page==='calibration'?<Calibration/>:route.page==='sync'?<SyncDesk language={language}/>:<Workflows key={route.page} page={route.page} language={language}/>}
       </Suspense></main>
     </div>
     {search&&<SearchPanel close={()=>setSearch(false)}/>}
