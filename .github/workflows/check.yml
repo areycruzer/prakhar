@@ -21,8 +21,8 @@ jobs:
       - run: pnpm build
   api:
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: test ! -f apps/api/uv.lock || (cd apps/api && uv run --frozen pytest -q)
+      - run: uv run --frozen --python 3.12 python -m pytest -q
+        working-directory: apps/api
