@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { catalog } from './catalog'
-import { example, SessionContext } from './records'
+import { example, SessionContext, withRecordLock } from './records'
 import type { Session } from './records'
 import Athletics from './Athletics'
 import Badminton from './Badminton'
@@ -11,29 +11,43 @@ import './sports.css'
 
 function SportSession({ sportId }: { sportId: string }) {
   const storageKey = 'prakhar:sport-sessions:v1:' + sportId
+  const initial = { selected: example.id, sessions: [example] }
+  function readSessions() {
+    const raw = localStorage.getItem(storageKey)
+    if (raw === null) return initial
+    const parsed: { selected: string; sessions: Session[] } = JSON.parse(raw)
+    if (!parsed.sessions.every(s => typeof s.id === 'string' && typeof s.name === 'string') ||
+        !parsed.sessions.some(s => s.id === parsed.selected)) throw Error('Invalid saved sessions')
+    return parsed
+  }
   const [book, setBook] = useState(() => {
-    try {
-      const raw = localStorage.getItem(storageKey)
-      if (raw) {
-        const parsed: { selected: string; sessions: Session[] } = JSON.parse(raw)
-        if (parsed.sessions.every(s => typeof s.id === 'string' && typeof s.name === 'string') && parsed.sessions.some(s => s.id === parsed.selected)) return parsed
-      }
-    } catch { /* Show the example even if persistent storage is unavailable. */ }
-    return { selected: example.id, sessions: [example] }
+    try { return readSessions() } catch { return initial }
   })
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
   const session = book.sessions.find(s => s.id === book.selected) ?? example
   const sport = catalog.find(s => s.id === sportId)
   if (!sport) return <p>Choose a sport to open its session log.</p>
-  function select(selected: string, sessions = book.sessions) {
-    const next = { selected, sessions }
-    setBook(next)
-    setCreating(false)
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next))
-      setError('')
-    } catch { setError('Session list could not be saved on this device.') }
+  function select(selected: string, addition?: Session) {
+    const failed = () => setError('Session list could not be saved on this device.')
+    withRecordLock(storageKey, () => {
+      try {
+        const sessions = [...readSessions().sessions]
+        if (addition) {
+          if (sessions.some(s => s.id === addition.id || s.name.toLowerCase() === addition.name.toLowerCase())) {
+            setError('Enter a unique session name.')
+            return
+          }
+          sessions.push(addition)
+        }
+        if (!sessions.some(s => s.id === selected)) { failed(); return }
+        const next = { selected, sessions }
+        localStorage.setItem(storageKey, JSON.stringify(next))
+        setBook(next)
+        setCreating(false)
+        setError('')
+      } catch { failed() }
+    }, failed)
   }
   return <section className="sp-work" aria-label={sport.name + ' training workspace'}>
     <div className="sp-toolbar">
@@ -49,8 +63,8 @@ function SportSession({ sportId }: { sportId: string }) {
       event.preventDefault()
       const name = String(new FormData(event.currentTarget).get('name') || '').trim()
       if (!name || book.sessions.some(s => s.name.toLowerCase() === name.toLowerCase())) { setError('Enter a unique session name.'); return }
-      const id = Date.now().toString(36)
-      select(id, [...book.sessions, { id, name }])
+      const id = globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)
+      select(id, { id, name })
     }}>
       <label>Session name<input name="name" required maxLength={56} placeholder="Squad or athlete · date" /></label>
       <button type="submit" className="sp-primary">Create empty log</button>

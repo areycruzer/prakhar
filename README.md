@@ -2,9 +2,15 @@
 
 Prakhar connects sport-specific observations with athlete development, coaching and access to training. Choose a sport to see its own measurements, event review and coaching decisions.
 
-[Open the public showcase](https://areycruzer.github.io/prakhar/) · [Browse the sixteen sport integrations and sources](docs/research/SPORTS.md)
+[Browse the sixteen sport integrations and sources](docs/research/SPORTS.md)
 
-## Run it locally
+## Android field app
+
+[Build and install the native APK](apps/android/README.md) · [Read the Android product plan](docs/ANDROID-PLAN.md) · [Inspect the device and clip results](docs/qa/ANDROID.md) · [Compare mobile projects](docs/research/ANDROID.md)
+
+The Android app includes live CameraX capture, local video review, all sixteen sport workflows, athlete development, Samarth, Assessment Day and optional ARCore with simultaneous athlete tracking. It can attach a saved motion review to a sport observation or athlete measurement. The browser remains a companion for research, replay and programme reporting. [Verification, device coverage and release limits](docs/qa/ANDROID-V02.md)
+
+## Run the web companion locally
 
 Use Node 24 or newer and pnpm 12.11.2.
 

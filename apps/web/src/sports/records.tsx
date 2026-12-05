@@ -36,7 +36,21 @@ function readRecord<T>(key: string, fallback: T, valid: (data: T) => boolean) {
   }
 }
 
-export function useSportRecord<T>(sample: T, blank: T, valid: (data: T) => boolean, measure: (data: T) => Metric) {
+type Merge<T> = (base: T, proposed: T, saved: T) => T | null
+
+// Serialize read/check/write across tabs where Web Locks is available. Older
+// browsers still reject a stale snapshot when the competing write has landed.
+export function withRecordLock(key: string, write: () => void, failed: () => void) {
+  if (!navigator.locks) { write(); return }
+  // A reload can otherwise cancel a write while a second tab holds the lock.
+  function warn(event: BeforeUnloadEvent) { event.preventDefault() }
+  window.addEventListener('beforeunload', warn)
+  void navigator.locks.request(key, write).catch(failed).finally(() => {
+    window.removeEventListener('beforeunload', warn)
+  })
+}
+
+export function useSportRecord<T>(sample: T, blank: T, valid: (data: T) => boolean, measure: (data: T) => Metric, merge?: Merge<T>) {
   const { sportId, session } = useContext(SessionContext)
   const isExample = session.id === example.id
   const key = 'prakhar:sport:v1:' + sportId + ':' + session.id
@@ -44,36 +58,61 @@ export function useSportRecord<T>(sample: T, blank: T, valid: (data: T) => boole
   const [record, setRecord] = useState(loaded.record)
   const [issue, setIssue] = useState(loaded.issue)
 
+  const [conflict, setConflict] = useState(false)
+  const [pending, setPending] = useState(0)
+
   function save(data: T, note: string) {
     if (!valid(data)) throw new Error('Invalid sport record')
     const at = new Date().toISOString()
-    const next = { data, history: [{ at, note }, ...record.history] }
-    setRecord(next)
-    if (loaded.issue) return
-    const summary: SportSummary = { ...measure(data), updatedAt: at, example: isExample, session: session.name }
-    try {
-      localStorage.setItem(key, JSON.stringify(next))
-    } catch {
+    const change = { at, note }
+    const local = { data, history: [change, ...record.history] }
+    // Apply the draft now so keyed editors reset before a second input arrives.
+    // Never announce a successful save until all queued writes have completed.
+    setRecord(local)
+    if (loaded.issue || conflict) return
+    function failed() {
+      setPending(n => n - 1)
       setIssue('This change is in memory only. Local storage is unavailable or full.')
-      return
     }
-    try {
-      localStorage.setItem('prakhar:sport-summary:' + sportId, JSON.stringify(summary))
-      window.dispatchEvent(new CustomEvent('prakhar:sport-update', { detail: { sportId, summary } }))
-      setIssue('')
-    } catch {
-      setIssue('The record was saved. The dashboard summary could not be updated.')
-    }
+    setPending(n => n + 1)
+    withRecordLock(key, () => {
+      const { record: saved, issue: unreadable } = readRecord(key, isExample ? sample : blank, valid)
+      const unchanged = JSON.stringify(saved) === JSON.stringify(record)
+      const prior = saved.history.slice(saved.history.length - record.history.length)
+      const canMerge = saved.history.length > record.history.length && JSON.stringify(prior) === JSON.stringify(record.history)
+      const value = unchanged ? data : canMerge ? merge?.(record.data, data, saved.data) : null
+      if (unreadable || value == null || !valid(value)) {
+        setPending(n => n - 1)
+        setConflict(true)
+        setIssue('This session changed elsewhere or is unreadable. Your edits are in memory only. Copy your review notes before loading the saved version.')
+        return
+      }
+      const next = { data: value, history: [change, ...saved.history] }
+      try {
+        localStorage.setItem(key, JSON.stringify(next))
+      } catch { failed(); return }
+      setPending(n => n - 1)
+      if (!unchanged) setRecord(draft => draft === local ? next : draft)
+      const summary: SportSummary = { ...measure(value), updatedAt: at, example: isExample, session: session.name }
+      try {
+        localStorage.setItem('prakhar:sport-summary:' + sportId, JSON.stringify(summary))
+        window.dispatchEvent(new CustomEvent('prakhar:sport-update', { detail: { sportId, summary } }))
+        setIssue('')
+      } catch {
+        setIssue('The record was saved. The dashboard summary could not be updated.')
+      }
+    }, failed)
   }
 
   const history = <div className="sp-log">
     {issue && <p role="alert" className="sp-error">{issue}</p>}
+    {conflict && <button className="sp-secondary" type="button" onClick={() => window.location.reload()}>Discard local edits and load saved version</button>}
     <details>
       <summary>Review history · {record.history.length} {record.history.length === 1 ? 'change' : 'changes'}</summary>
       <p>{isExample ? 'Synthetic practice data. Changes affect this example on this device.' : 'Local observations entered on this device.'}</p>
       {record.history.map((c, i) => <div className="sp-entry" key={c.at + i}><time dateTime={c.at}>{new Date(c.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</time><span>{c.note}</span></div>)}
     </details>
-    <span role="status">{!issue && record.history.length > 0 ? 'Saved on this device' : ''}</span>
+    <span role="status">{pending ? 'Saving…' : !issue && record.history.length > 0 ? 'Saved on this device' : ''}</span>
   </div>
   return { data: record.data, save, history, isExample }
 }

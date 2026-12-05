@@ -65,3 +65,26 @@ export function demoPose(progress:number, reference=false): Point[] {
   Object.entries(values).forEach(([index,[x,y,z]])=>{pts[Number(index)]={x:bodyX+x,y,z,visibility:1}})
   return pts
 }
+
+// A visible connected segment also works for upper-body and seated observations.
+export function hasPose({points}: Sample): boolean {
+  const visible=(p:Point|undefined)=>p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.visibility??1)>=.55
+  return connections.some(([a,b])=>visible(points[a])&&visible(points[b]))
+}
+
+export function insertSample(track:Sample[], sample:Sample):Sample[]{
+  const last=track.at(-1)
+  if(!last||sample.time>last.time+.00001) return [...track.slice(-3599),sample]
+  return [...track.filter(s=>Math.abs(s.time-sample.time)>.00001),sample].sort((a,b)=>a.time-b.time).slice(-3600)
+}
+
+// Camera observations use the preview clock. A recording starts a new local timeline.
+export function recordingSlice(track:Sample[], start:number, end:number):Sample[]{
+  return track.filter(s=>s.time>=start&&s.time<=end).map(s=>({...s,time:s.time-start}))
+}
+
+// A paused or scrubbed video must never draw a pose from a later source frame.
+export function atTime(track:Sample[], time:number):Sample|undefined {
+  const observed=track.findLast(s=>s.time<=time+.00001)
+  return observed&&time-observed.time<=.35?observed:undefined
+}

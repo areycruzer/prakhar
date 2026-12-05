@@ -31,7 +31,7 @@ export default function SyncDesk({language}:{language:'hi'|'en'}){
   const [busy,setBusy]=useState(false)
   const [report,setReport]=useState<Report|null>(null)
   const [revision,setRevision]=useState<number|null>(null)
-  const [feedback,setFeedback]=useState('')
+  const [feedback,setFeedback]=useState<{text:string;language:'hi'|'en';revision:number;provider:string}|null>(null)
   const [provider,setProvider]=useState('template')
   const [optIn,setOptIn]=useState(false)
   async function action(work:()=>Promise<void>){
@@ -81,8 +81,8 @@ export default function SyncDesk({language}:{language:'hi'|'en'}){
     </div>
     {revision!==null&&<div className="sync-panel"><h2>Reviewed feedback</h2><p>Revision {revision} · {language==='hi'?'Hindi':'English'}.</p><label>Provider <select value={provider} onChange={e=>{setProvider(e.target.value);setOptIn(false)}}><option value="template">Reviewed template</option><option value="local">Configured laptop model</option><option value="cloud">Configured cloud model</option></select></label>
       {provider==='cloud'&&<label><input type="checkbox" checked={optIn} onChange={e=>setOptIn(e.target.checked)}/> Allow this synthetic measurement to use the configured cloud provider</label>}
-      <button disabled={busy||provider==='cloud'&&!optIn} onClick={()=>void action(async()=>{const item=await request<{text:string}>('/v1/coach-text',{method:'POST',body:JSON.stringify({record_id:'kabir-accuracy',revision,language,provider,cue:'review',cloud_opt_in:optIn})});setFeedback(item.text)})}>Generate feedback</button>
-      {feedback&&<p lang={language}>{feedback}</p>}
+      <button disabled={busy||provider==='cloud'&&!optIn} onClick={()=>void action(async()=>{const item=await request<{text:string}>('/v1/coach-text',{method:'POST',body:JSON.stringify({record_id:'kabir-accuracy',revision,language,provider,cue:'review',cloud_opt_in:optIn})});setFeedback({text:item.text,language,revision,provider})})}>Generate feedback</button>
+      {feedback && feedback.language===language && feedback.revision===revision && feedback.provider===provider && <p lang={feedback.language}>{feedback.text}</p>}
     </div>}
     </>}
     {notice&&<p className="sync-notice" role="status">{notice}</p>}
