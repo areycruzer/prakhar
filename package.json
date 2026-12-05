@@ -1,0 +1,12 @@
+{
+  "name": "prakhar",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.11.2",
+  "scripts": {
+    "dev": "pnpm --filter @prakhar/web dev",
+    "build": "pnpm --filter @prakhar/web build",
+    "check": "pnpm --filter @prakhar/web check",
+    "test": "pnpm --filter @prakhar/web test"
+  }
+}
