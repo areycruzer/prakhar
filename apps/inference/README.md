@@ -2,7 +2,7 @@
 
 This CPU baseline uses [PekingU RT-DETR R18](https://huggingface.co/PekingU/rtdetr_r18vd/tree/ac77a11ff0170a41b771c03264987f8ce2b0d753) for COCO person and sports-ball detections. [Norfair 2.3.0](https://github.com/tryolabs/norfair/blob/v2.3.0/norfair/distances.py#L348-L393) links boxes by intersection over union. An ID lasts only for the clip. It cannot identify an athlete, confirm possession or adjudicate an event.
 
-**Benchmark unverified.** Unit tests cover the adapter with synthetic values. No trained checkpoint, live video, accuracy, throughput or device benchmark has been evaluated as part of this implementation.
+**Benchmark unverified.** Unit tests cover the adapter with synthetic values. A smoke test ran the pinned checkpoint on six frames from a synthetic video. It returned person observations with clip-local IDs. Venue accuracy, throughput and performance on athlete recordings need validation.
 
 ## Prepare once on a laptop
 
