@@ -1,10 +1,12 @@
 # Prakhar Field for Android
 
-This is an internal evaluation build. It runs without a browser or a server. The minimum Android version is 9 (API 28). The target and compile SDK are 34. Use an ARM64 phone for the planned hardware evaluation. An emulator can check the UI, inference on test media and unsupported-service states.
+Prakhar runs natively on Android 9 and newer. It opens in Gati Lab and works with a local video or the rear camera. The Sports library contains sixteen separate event workflows. Athletes opens Pragati Darpan, Samarth and local programme coverage.
 
-## Install a debug build
+[Delivery and test report](../../docs/qa/ANDROID-V02.md) · [Spatial and assessment checks](../../docs/qa/ANDROID-V02-SPATIAL.md) · [Product plan](../../docs/ANDROID-PLAN.md)
 
-Use JDK 17 and the Android SDK with platform 34 and Build Tools 34.0.0. Point ANDROID_HOME or an untracked local.properties file at the SDK. Start in this directory.
+## Build and install
+
+Use JDK 17 and an Android SDK with Platform 34 and Build Tools 34.0.0. Set ANDROID_HOME or create a local.properties file with the SDK path. Run inside this directory.
 
 ```sh
 ./prepare-model.sh
@@ -13,19 +15,22 @@ adb devices -l
 adb -s DEVICE_SERIAL install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The build script verifies the official Lite and Full pose packages with SHA-256. A local web-model cache is optional. A fresh build downloads the models and Gradle dependencies. Both models are packaged into the resulting APK. No API keys, account, web server or laptop inference process are needed to use the normal camera or local video. The AR view depends on compatible hardware and provisioned Google Play Services for AR. See [Google's device list](https://developers.google.com/ar/devices).
+The Lite and Full pose packages are verified with SHA-256 and included in the APK. Gati Lab, sport records, progress, local cues and assessment forms can open offline from a fresh install. The AR view uses provisioned Google Play Services for AR on a [supported device](https://developers.google.com/ar/devices). The debug build is for evaluation.
 
-## Run one review
+## Camera, analysis and replay
 
-1. Select a field preset. Badminton, Athletics, Football and Cricket share a fixed-image footwork review in this version. Choose Squat check for projected knee cycles or Samarth for upper-body visibility. Individual sport scoring rules are in the [Android plan](../../docs/ANDROID-PLAN.md).
-2. Tap **Live camera** for a rear-camera preview. Put the phone on a stable support, use one consenting subject and keep the selected joints visible. Tap **Stop & review**. The last 90 analyzed frames remain available in memory. This is a rolling observation buffer. It does not create a full video recording.
-3. Or tap **Import clip** and choose a local video with Android Files. Wait for sampling to finish. Up to 90 thumbnail frames within the first 15 seconds are reviewed. Portrait video stays proportional. The sample time comes from the encoded index, while a closest-frame decoder retrieves the preview. Do not use this build for timing certification.
-4. Tap inside the picture for a 2D ankle zone. The radius is relative to the image. It has no physical scale. It will move with the camera. Tap a nonzero count to step through proposed entry or cycle events. **Pin pose** holds one pose in blue. Drag the scrubber for comparison in the same take. **Play** replays the sampled sequence without audio.
-5. Select a usable sample and tap **Save review** to confirm the displayed summary. **History** survives restart. Tap a row to delete. Only the summary is saved. Changing input clears the buffered frames. Earlier footage cannot be reopened from History.
-6. **AR court** opens a separate, optional camera owner. Read the disclosure, tap Start AR and allow the system check. Aim at a textured floor, move slowly sideways and wait for a valid plane. Place a target, move sideways and verify alignment against a real mark. Reset if tracking fails. Back returns to ordinary review. A floor anchor lasts for this session and does not transfer into the pose view.
+1. In Gati Lab, choose a movement review. Start a camera session, or use **Import clip** and choose a local video. CameraX live inference uses Lite. Gallery analysis uses Full and reads actual decoder-reported times. Up to 90 samples are analysed from the first 15 seconds.
+2. Tap **Record video** on a supported camera configuration. A consent prompt precedes capture. A silent recording lasts up to 15 seconds and opens for analysis. If the capture finalized before an interruption, **Tools → Recover previous camera take** reopens the available temporary file.
+3. Tap inside the image to mark a fixed 2D zone. Review an entry proposal, or select a supported movement check. In badminton, choose **Tools** to mark the corner and a confirmed return. A controlled floor plan can be calibrated using four measured corners and an independent centre check.
+4. Pin a pose or choose a saved comparable session under **Tools**. The comparison shows both original times. For badminton, mark corner and base on both clips to compare the confirmed phase. Squat comparison uses the knee trace. Open the estimated 3D pose at any suitable frame and drag it or tap **Rotate**.
+5. Use **Save review** to store landmarks and the selected frame index. Keeping sampled images or the original video is optional. Reopen in **History**. A retained original opens in Media3, and sport and athlete evidence can reference the saved review. App-private archives use authenticated encryption via Android Keystore. If an archived original is played, it is temporarily decrypted in app-private cache and cleaned when playback closes.
 
-## Important limits
+## Spatial and sport workflows
 
-A debug signature is for local evaluation. Use public test fixtures, fictional records or properly authorized demonstrations. The app has no production sign-in, athlete isolation, institutional sync, encrypted media vault or validated performance model. The merged manifest includes network permissions contributed by libraries. Camera frames and imports are processed locally in this implementation. Optional Google services have independent privacy terms. No raw test video, personal athlete record, signing key or APK belongs in the public source tree.
+- **AR court.** Scan a textured floor, place a base, then verify a separately measured 50 cm witness on the same surface. One ARCore session owns the camera and the coordinate transform for the MediaPipe skeleton and floor anchor. The app withholds new proposals when the surface, athlete or camera observation becomes unreliable. Confirmed review can open badminton with a proposed evidence note. Review an actual completed drill before accepting its time. Physical alignment remains to be measured.
+- **Sports.** Open an explicitly fictional example or create a local session. Choose the observation, evidence source and comparable settings. A correction saves the reason and earlier version together with the replacement. Sport-specific scoring uses reviewed observations. View open calls and their denominators. Athletics also accepts compatible TCX data.
+- **Athletes.** Create a local profile, choose how evidence may be retained, compare training readings and retests, set a goal, and track intervention, attendance or competition. A saved motion estimate can prefill a measurement for explicit review. Samarth records an adaptive setup and the access request through athlete confirmation. English and Hindi cues are visible even when no local voice is available.
+- **Assessment day.** Choose **Tools → Assessment stations**. Use the registered athlete code and measured conditions. The five programme stations and seven training drills enforce their own fields and rules. Review or correct a station attempt and set a retest.
+- **Institution sync.** An approved ratio or goal can enter the local outbox from the sport session. Choose an authorized athlete ID and HTTPS origin with an appropriate staff token. Retry is explicit and preserves its mutation ID. If a conflicting remote revision exists, the app keeps the proposal. A separate officer token can refresh authorized aggregates. For development only, `adb reverse` can connect the debug app to a loopback FastAPI sandbox using the fictional session. The scope is reviewed summaries and goal outcomes.
 
-For exact test evidence see [Android QA](../../docs/qa/ANDROID.md). For the native APIs, upstream examples, licensing and product comparisons see [Android research](../../docs/research/ANDROID.md).
+The APK still needs physical phone testing for AR tracking, capture latency, thermal behavior and battery. Archive, sport ledgers and development are local stores, and institution sync has no production sign-in or automatic background delivery. The report documents trial scope and unverified features.

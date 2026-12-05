@@ -6,6 +6,8 @@ The previous build invested in the academy dashboard first. It made sport record
 
 [Build the APK](../apps/android/README.md) · [Device and import evidence](qa/ANDROID.md) · [Android projects and licensing](research/ANDROID.md) · [16 sport sources](research/SPORTS.md) · [Browser clips](qa/CLIP-TESTS.md) · [Existing workflows](qa/REGRESSION.md)
 
+The descriptions of the prototype below capture the starting point of the Android plan. The latest APK implements more of these stages. See the [0.2 implementation and test results](qa/ANDROID-V02.md) for what is ready and what still needs field validation.
+
 ## What should feel special on a phone
 
 A coach puts a phone beside a badminton court. Asha steps out and recovers. The coach taps one late return, sees the exact ankle and the elapsed clock, moves the proposed return to the next frame, and hears the revised Hindi cue. Asha watches her first attempt beside the latest one. The coach saves the target for the next session. The complete story works with a single phone in airplane mode. A second screen can mirror it.

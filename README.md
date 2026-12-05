@@ -8,7 +8,7 @@ Prakhar connects sport-specific observations with athlete development, coaching 
 
 [Build and install the native APK](apps/android/README.md) · [Read the Android product plan](docs/ANDROID-PLAN.md) · [Inspect the device and clip results](docs/qa/ANDROID.md) · [Compare mobile projects](docs/research/ANDROID.md)
 
-The native prototype starts on court with CameraX, bundled MediaPipe models, local clip review and a separate optional ARCore target. It has four shared footwork presets, a squat check and an upper-body review. Physical AR tracking, integrated spatial scoring and the full sixteen-sport native workflows still need work. The browser remains a companion and a source of tested scoring examples.
+The Android app includes live CameraX capture, local video review, all sixteen sport workflows, athlete development, Samarth, Assessment Day and optional ARCore with simultaneous athlete tracking. It can attach a saved motion review to a sport observation or athlete measurement. The browser remains a companion for research, replay and programme reporting. [Verification, device coverage and release limits](docs/qa/ANDROID-V02.md)
 
 ## Run the web companion locally
 
