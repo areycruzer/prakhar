@@ -1,10 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
-    <application android:label="Prakhar" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar" android:icon="@drawable/field_icon" android:usesCleartextTraffic="false">
+    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
+    <application android:label="Prakhar" android:allowBackup="false" android:dataExtractionRules="@xml/private_data_rules" android:theme="@android:style/Theme.Material.NoActionBar" android:icon="@drawable/field_icon" android:usesCleartextTraffic="false">
         <meta-data android:name="com.google.ar.core" android:value="optional" />
         <activity android:name=".ar.CourtActivity" android:exported="false" android:screenOrientation="portrait" />
-        <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
+        <activity android:name=".sync.FieldSyncActivity" android:exported="false" />
+        <activity android:name=".assessment.AssessmentActivity" android:exported="false" />
+        <activity android:name=".sports.SportsActivity" android:exported="false" />
+        <activity android:name=".development.DevelopmentActivity" android:exported="false" />
+        <activity android:name=".SourcePlayerActivity" android:exported="false" />
+        <activity android:name=".CalibrationActivity" android:exported="false" />
+        <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
