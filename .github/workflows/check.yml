@@ -19,6 +19,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm build
+      - run: pnpm --filter @prakhar/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
   api:
     runs-on: ubuntu-latest
     steps:
