@@ -1,0 +1,49 @@
+name: prakhar
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: prakhar
+      POSTGRES_USER: prakhar
+      POSTGRES_PASSWORD: ${PRAKHAR_DB_PASSWORD:-prakhar-demo-only}
+    volumes:
+      - academy:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prakhar -d prakhar"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build:
+      context: ../apps/api
+    environment:
+      DATABASE_URL: postgresql+psycopg://prakhar:${PRAKHAR_DB_PASSWORD:-prakhar-demo-only}@postgres:5432/prakhar
+      PRAKHAR_MODE: demo
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PRAKHAR_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health',timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+  keycloak:
+    profiles: ["identity"]
+    image: quay.io/keycloak/keycloak:26.4.7
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: local-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${PRAKHAR_KC_PASSWORD:-local-admin-demo-only}
+    volumes:
+      - ./keycloak-realm.json:/opt/keycloak/data/import/prakhar-realm.json:ro
+    ports:
+      - "127.0.0.1:${PRAKHAR_ID_PORT:-8081}:8080"
+volumes:
+  academy:
