@@ -1,6 +1,11 @@
 package org.prakhar.field.sync
 
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
@@ -36,9 +41,11 @@ class FieldSyncActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.statusBarColor=ink
+        window.navigationBarColor=ink
+        val density=resources.displayMetrics.density
         val layout=LinearLayout(this).apply {
             orientation=LinearLayout.VERTICAL
-            val padding=(20*resources.displayMetrics.density).toInt()
+            val padding=(20*density).toInt()
             setPadding(padding,padding,padding,padding)
             setBackgroundColor(ink)
         }
@@ -46,13 +53,25 @@ class FieldSyncActivity : ComponentActivity() {
             TextView(this).apply { text=value; textSize=size; setTextColor(color); setPadding(0,8,0,12); layout.addView(this) }
         fun input(name: String): EditText = EditText(this).apply {
             hint=name
+            contentDescription=name
             setSingleLine()
             setHintTextColor(soft)
             setTextColor(android.graphics.Color.WHITE)
             layout.addView(this,LinearLayout.LayoutParams(-1,-2))
         }
-        fun button(name: String, act: () -> Unit): Button =
-            Button(this).apply { text=name; isAllCaps=false; setOnClickListener { act() }; layout.addView(this) }
+        fun button(name: String, primary: Boolean=false, act: () -> Unit): Button =
+            Button(this).apply {
+                text=name
+                isAllCaps=false
+                typeface=Typeface.DEFAULT_BOLD
+                setTextColor(if(primary) ink else Color.WHITE)
+                background=RippleDrawable(ColorStateList.valueOf(0x33444444),GradientDrawable().apply {
+                    cornerRadius=14*density
+                    setColor(if(primary) lime else Color.rgb(28,47,48))
+                },null)
+                setOnClickListener { act() }
+                layout.addView(this,LinearLayout.LayoutParams(-1,(50*density).toInt()).apply { bottomMargin=(8*density).toInt() })
+            }
         label("Review and sync",28f,lime)
         val sport=intent.getStringExtra("sport_id")
         val demo=intent.getBooleanExtra("fictional",false)
@@ -75,14 +94,14 @@ class FieldSyncActivity : ComponentActivity() {
             visibility=if(candidate) View.VISIBLE else View.GONE
         }
         messages=label("",15f)
-        publish=button("Approve and send") { submit(false) }.apply { isEnabled=candidate }
+        publish=button("Approve and send",true) { submit(false) }.apply { isEnabled=candidate }
         goal=button("Approve goal outcome") { submit(false, true) }.apply {
             isEnabled=candidate
             visibility=if(candidate) View.VISIBLE else View.GONE
         }
         report=button("Refresh aggregate") { submit(true) }
         button("Back") { finish() }
-        setContentView(ScrollView(this).apply { addView(layout) })
+        setContentView(ScrollView(this).apply { isFillViewport=true; setBackgroundColor(ink); addView(layout) })
     }
 
     private fun submit(aggregate: Boolean, asGoal: Boolean = false) {

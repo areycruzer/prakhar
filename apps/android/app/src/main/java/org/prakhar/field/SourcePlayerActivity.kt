@@ -17,9 +17,13 @@ class SourcePlayerActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val uri = intent.data ?: return finish()
-        val accepted = uri.scheme == "content" || uri.path?.startsWith(filesDir.canonicalPath + "/") == true ||
-            uri.path?.startsWith(cacheDir.canonicalPath + "/") == true
-        if (!accepted) return finish()
+        val path=uri.path?.let { runCatching { File(it).canonicalPath }.getOrNull() }
+        val accepted = uri.scheme == "content" || (uri.scheme == "file" && path != null &&
+            (path.startsWith(filesDir.canonicalPath+"/") || path.startsWith(cacheDir.canonicalPath+"/")))
+        if (!accepted) {
+            Toast.makeText(this,"Choose a local video for playback",Toast.LENGTH_LONG).show()
+            return finish()
+        }
         position = state?.getLong("position") ?: intent.getLongExtra("position", 0L)
         val screen = PlayerView(this).apply { setBackgroundColor(ink) }
         setContentView(screen)
