@@ -7,10 +7,10 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 
 /** IMAGE mode deliberately keeps independent seeks and source switches stateless. */
-class PoseEngine(context: Context) : AutoCloseable {
+class PoseEngine(context: Context, variant: String) : AutoCloseable {
     private val model = PoseLandmarker.createFromOptions(context,
         PoseLandmarker.PoseLandmarkerOptions.builder()
-            .setBaseOptions(BaseOptions.builder().setModelAssetPath("pose_landmarker_lite.task").build())
+            .setBaseOptions(BaseOptions.builder().setModelAssetPath("pose_landmarker_$variant.task").build())
             .setNumPoses(2).build())
     fun analyse(bitmap: Bitmap, time: Long): Sample {
         // Closing MPImage recycles its bitmap. Keep the preview owned by the UI.

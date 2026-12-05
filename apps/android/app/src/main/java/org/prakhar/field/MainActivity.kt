@@ -24,7 +24,8 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val executor = Executors.newSingleThreadExecutor()
-    private val engine = lazy { PoseEngine(applicationContext) }
+    private val engine = lazy { PoseEngine(applicationContext, "lite") }
+    private val imported = lazy { PoseEngine(applicationContext, "full") }
     private var camera: ProcessCameraProvider? = null
     @Volatile private var generation = 0
     private var live = false
@@ -189,28 +190,32 @@ class MainActivity : ComponentActivity() {
         else -> s.joint(27)!=null || s.joint(28)!=null
     }
     private fun refresh() {
-        val s=view.sample
+        val visible=tracks.count(::usable)
+        val s=tracks.getOrNull(scrub.progress)
+        view.sample=if (running || canReview(visible,tracks.size)) s else null
         start.text=if(live) "Stop & review" else "Live camera"
         play.text=if(playing) "Pause" else "Play"
         ghost.text=if(view.ghost!=null) "Unpin" else "Pin pose"
         fun View.enable(v:Boolean) { isEnabled=v; alpha=if(v) 1f else .45f }
         scrub.enable(!running && tracks.size>1)
         play.enable(!running && tracks.size>1)
-        ghost.enable(view.ghost!=null || (s!=null && usable(s)))
-        save.enable(!running && tracks.any(::usable))
+        ghost.enable(view.ghost!=null || (view.sample!=null && s!=null && usable(s)))
+        save.enable(!running && s!=null && usable(s) && canReview(visible,tracks.size))
         val zone=view.target
-        val visible=tracks.count(::usable)
         metrics[0].text=s?.let { String.format(Locale.US,"%.2f s",it.time/1000.0) } ?: "Time"
         metrics[1].text=if(tracks.isEmpty()) "Visible" else "$visible/${tracks.size} seen"
         metrics[2].text=when {
             sport==5 -> "Upper body"
+            sport==4 && !canReview(visible,tracks.size) -> "— cycles"
+            zone!=null && !canReview(visible,tracks.size) -> "— entries"
             sport==4 -> "${reps(tracks.map { it.knee() })} cycles"
             zone!=null -> "${entries(tracks,zone).size} entries"
-            else -> s?.knee()?.let { "$it° knee" } ?: "— knee"
+            else -> view.sample?.knee()?.let { "$it° knee" } ?: "— knee"
         }
         view.invalidate()
         status.text=when {
             s==null -> "Open a clip or start the camera to review movement."
+            !running && !canReview(visible,tracks.size) -> "Too few usable samples. Retake with one athlete clearly in view."
             s.multiple -> "Multiple people detected. Isolate one athlete."
             !usable(s) -> "No clear ${if (sport==5) "upper body" else "leg view"}. Reframe or choose another sample."
             view.ghost!=null -> "Blue is the pinned pose. Compare only from a fixed camera."
@@ -312,7 +317,7 @@ class MainActivity : ComponentActivity() {
                     val raw=decoder.getScaledFrameAtTime(pts,MediaMetadataRetriever.OPTION_CLOSEST,416,416)
                         ?: throw IllegalArgumentException("Missing frame")
                     val bitmap=if(raw.config==Bitmap.Config.ARGB_8888) raw else raw.copy(Bitmap.Config.ARGB_8888,false)
-                    val sample=engine.value.analyse(bitmap,pts/1000)
+                    val sample=imported.value.analyse(bitmap,pts/1000)
                     runOnUiThread {
                         if(generation==id) {
                             append(bitmap,sample)
@@ -363,7 +368,10 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         generation++
         camera?.unbindAll()
-        executor.execute { if(engine.isInitialized()) engine.value.close() }
+        executor.execute {
+            if(engine.isInitialized()) engine.value.close()
+            if(imported.isInitialized()) imported.value.close()
+        }
         executor.shutdown()
         super.onDestroy()
     }

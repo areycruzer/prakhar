@@ -68,3 +68,6 @@ fun sparseIndex(pts: List<Long>): List<Long> {
     if (sorted.size <= 90) return sorted
     return (0 until 90).map { sorted[(it * (sorted.lastIndex/89.0)).roundToInt()] }
 }
+
+// Conservative review eligibility for this prototype, not an athlete quality score.
+fun canReview(visible: Int, total: Int) = visible >= 5 && visible * 2 >= total

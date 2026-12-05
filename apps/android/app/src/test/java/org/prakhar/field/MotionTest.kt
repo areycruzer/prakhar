@@ -41,6 +41,12 @@ class MotionTest {
         assertEquals(2,reps(listOf(160,100,160,98,170,80)))
         assertEquals(0,reps(listOf(100,160,90,null,160)))
     }
+    @Test fun sparseFalseDetectionsCannotBeSaved() {
+        assertFalse(canReview(3,50))
+        assertFalse(canReview(0,45))
+        assertFalse(canReview(4,4))
+        assertTrue(canReview(65,65))
+    }
     @Test fun planarAngle() {
         val p=MutableList(33) { Joint(.1f,.3f,0f) }
         p[23]=Joint(.1f,.1f,1f)

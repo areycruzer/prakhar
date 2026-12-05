@@ -31,11 +31,16 @@ dependencies {
 }
 
 tasks.register('verifyPoseAsset') {
-    def model = file('src/main/assets/pose_landmarker_lite.task')
-    inputs.file(model).optional()
+    def hashes = [
+        lite: '59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a',
+        full: '5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1'
+    ]
     doLast {
-        if (!model.exists() || java.security.MessageDigest.getInstance("SHA-256").digest(model.bytes).encodeHex().toString() != '59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a') {
-            throw new GradleException('Run ./prepare-model.sh from apps/android before building')
+        hashes.each { name, sha ->
+            def model = file("src/main/assets/pose_landmarker_${name}.task")
+            if (!model.exists() || java.security.MessageDigest.getInstance('SHA-256').digest(model.bytes).encodeHex().toString() != sha) {
+                throw new GradleException('Run ./prepare-model.sh from apps/android before building')
+            }
         }
     }
 }
