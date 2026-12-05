@@ -210,6 +210,7 @@ class MainActivity : ComponentActivity() {
         val eligible=canReview(visible,tracks.size,ambiguous)
         val s=tracks.getOrNull(scrub.progress)
         view.sample=if ((running && !ambiguous) || eligible) s else null
+        if (ambiguous) view.ghost=null
         start.text=if(live) "Stop & review" else "Live camera"
         play.text=if(playing) "Pause" else "Play"
         ghost.text=if(view.ghost!=null) "Unpin" else "Pin pose"
@@ -336,7 +337,9 @@ class MainActivity : ComponentActivity() {
                     val raw=decoder.getScaledFrameAtTime(pts,MediaMetadataRetriever.OPTION_CLOSEST,416,416)
                         ?: throw IllegalArgumentException("Missing frame")
                     val bitmap=if(raw.config==Bitmap.Config.ARGB_8888) raw else raw.copy(Bitmap.Config.ARGB_8888,false)
-                    val sample=imported.value.analyse(bitmap,pts/1000)
+                    val proposed=imported.value.analyse(bitmap,pts/1000)
+                    val sample=if(number % 12 == 0 && imported.value.separatedPeople(bitmap))
+                        proposed.copy(points=emptyList(), multiple=true) else proposed
                     runOnUiThread {
                         if(generation==id) {
                             append(bitmap,sample)
@@ -361,7 +364,7 @@ class MainActivity : ComponentActivity() {
     private fun saveReview() {
         pause()
         val summary = "${if (clipSource) "Clip" else "Camera"} · ${sports[sport]} · ${metrics[1].text} · ${metrics[2].text}\nSample at ${metrics[0].text} · ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date())}"
-        AlertDialog.Builder(this).setTitle("Save observation?").setMessage("$summary\n\nOnly this summary is saved on this phone. Video and landmarks stay in memory.")
+        AlertDialog.Builder(this).setTitle("Save observation?").setMessage("$summary\n\nConfirm that one athlete is visible throughout. Only this summary is saved on this phone. Video and landmarks stay in memory.")
             .setPositiveButton("Save") { _,_ ->
                 history.edit().putString(System.currentTimeMillis().toString(),summary).apply()
                 status.text="Saved on this phone. Open History to review or delete."

@@ -25,5 +25,21 @@ class PoseEngine(context: Context, variant: String) : AutoCloseable {
             image.close()
         }
     }
+    /** Whole-frame detection sometimes chooses a single subject in a wide view.
+     * Check independent halves for separated torsos. Overlapping people remain ambiguous. */
+    fun separatedPeople(bitmap: Bitmap): Boolean {
+        if (bitmap.width <= bitmap.height) return false
+        val half=bitmap.width/2
+        fun hasTorso(x: Int): Boolean {
+            val crop=Bitmap.createBitmap(bitmap,x,0,half,bitmap.height)
+            return try {
+                val response=analyse(crop,0)
+                val torso=listOf(11,12,23,24).mapNotNull { response.joint(it) }
+                response.multiple || (torso.size==4 && torso.map { it.x }.average() in 0.16..0.84)
+            } finally { crop.recycle() }
+        }
+        return hasTorso(0) && hasTorso(bitmap.width-half)
+    }
+
     override fun close() = model.close()
 }
