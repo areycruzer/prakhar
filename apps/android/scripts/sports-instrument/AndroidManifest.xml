@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.prakhar.field.qa.sports">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
+    <application android:label="Prakhar sports instrumentation"/>
+    <instrumentation android:name=".SportSmoke" android:targetPackage="org.prakhar.field"/>
+</manifest>

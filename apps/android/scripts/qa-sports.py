@@ -29,11 +29,29 @@ class Device(SharedDevice):
             raise AssertionError(f"Expected {label}. Visible labels were {visible}.")
         return matched
 
+    def swipe(self, root, down):
+        containers = [node for node in root.iter("node") if node.get("scrollable") == "true" and
+                      node.get("class") == "android.widget.ScrollView"]
+        if not containers:
+            return super().swipe(root, down)
+        left, top, right, bottom = self.bounds(containers[0])
+        x = left + (right - left) // 35
+        upper = top + (bottom - top) // 6
+        lower = bottom - (bottom - top) // 6
+        start, finish = (lower, upper) if down else (upper, lower)
+        self.adb("shell", "input", "swipe", str(x), str(start), str(x), str(finish), "280")
+
     @staticmethod
     def position(root):
         return tuple((n.get("text"), n.get("content-desc"), n.get("bounds")) for n in root.iter("node"))
 
 PACKAGE = "org.prakhar.field"
+GROUPS = {
+    "Badminton": "Court", "Athletics": "Track", "Cricket": "Field", "Football": "Field", "Hockey": "Field",
+    "Swimming": "Pool", "Volleyball": "Court", "Gymnastics": "Hall", "Table tennis": "Court",
+    "Basketball": "Court", "Kabaddi": "Court", "Handball": "Court", "Wrestling": "Records",
+    "Boxing": "Records", "Judo": "Records", "Archery": "Records",
+}
 
 FIXTURES = {
     "Badminton": ("On-time returns", "8 / 10"),
@@ -60,9 +78,15 @@ def open_sports(device):
     device.adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
     device.tap("Sports")
     device.find("Sport sessions")
+    device.group = "All"
 
 
 def open_example(device, sport):
+    group = GROUPS[sport]
+    if device.group != group:
+        device.tap("Filter sports", scroll=True)
+        device.tap(group)
+        device.group = group
     device.tap(sport, scroll=True)
     device.tap("Open fictional example")
 
@@ -104,6 +128,7 @@ def check_cricket_revision(device, keep):
     device.tap("Delivery 8.", contains=True, scroll=True)
     device.find("Correction history", scroll=True)
     device.find(reason, scroll=True)
+    device.find("Reviewed call Inside", contains=True, scroll=True)
     if not keep:
         device.tap("← Session", scroll=True)
         change_cricket(device, "Inside", "Restore original fictional fixture after QA")
@@ -121,7 +146,7 @@ def main():
         parser.error("Use a disposable Android emulator.")
     device = Device(args.serial)
     open_sports(device)
-    for sport in args.sport or FIXTURES:
+    for sport in args.sport or sorted(FIXTURES, key=lambda name: GROUPS[name]):
         check_example(device, sport)
         device.tap("← " + sport + " sessions", scroll=True)
         device.tap("← Sports")

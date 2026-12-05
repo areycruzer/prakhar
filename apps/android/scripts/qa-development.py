@@ -44,11 +44,13 @@ class Device:
     def labels(node):
         return (node.get("text", ""), node.get("content-desc", ""))
 
-    def matching(self, root, label, contains=False):
+    def matching(self, root, label, contains=False, node_class=None):
         label = label.casefold()
-        return next((node for node in root.iter("node") if any(
-            (label in value.casefold() if contains else label == value.casefold()) for value in self.labels(node)
-        )), None)
+        return next((node for node in root.iter("node")
+                     if (node_class is None or node.get("class") == node_class) and any(
+                         (label in value.casefold() if contains else label == value.casefold())
+                         for value in self.labels(node)
+                     )), None)
 
     @staticmethod
     def bounds(node):
@@ -71,9 +73,9 @@ class Device:
         start, finish = (lower, upper) if down else (upper, lower)
         self.adb("shell", "input", "swipe", str(x), str(start), str(x), str(finish), "360")
 
-    def find(self, label, contains=False, scroll=False):
+    def find(self, label, contains=False, scroll=False, node_class=None):
         root = self.dump()
-        node = self.matching(root, label, contains)
+        node = self.matching(root, label, contains, node_class)
         if node is not None:
             return node
         if scroll:
@@ -81,7 +83,7 @@ class Device:
                 for _ in range(8):
                     self.swipe(root, direction)
                     root = self.dump()
-                    node = self.matching(root, label, contains)
+                    node = self.matching(root, label, contains, node_class)
                     if node is not None:
                         return node
         visible = ", ".join(filter(None, (item.get("text") for item in root.iter("node"))))
@@ -95,9 +97,7 @@ class Device:
         print(f"Enter {label}", flush=True)
         if not re.fullmatch(r"[A-Za-z0-9 .-]+", value):
             raise ValueError("Use ASCII test strings.")
-        node = self.find(label, scroll=True)
-        if node.get("class") != "android.widget.EditText":
-            raise AssertionError(f"{label} is not an editable field.")
+        node = self.find(label, scroll=True, node_class="android.widget.EditText")
         self.tap_node(node)
         old = node.get("text", "")
         if old and old != label and node.get("hint", "") != old:
@@ -140,6 +140,10 @@ def check_examples(device):
         device.tap("Noor")
     device.find("Seated arm review", scroll=True)
     device.tap("Request access")
+    check_access(device)
+
+
+def check_access(device):
     label = "QA step free court " + str(int(time.time()))
     device.edit("Access requirement", label)
     device.edit("Accountable owner", "S Gupta")
