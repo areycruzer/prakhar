@@ -16,11 +16,15 @@ class PoseEngine(context: Context, variant: String) : AutoCloseable {
         // Closing MPImage recycles its bitmap. Keep the preview owned by the UI.
         val image = BitmapImageBuilder(bitmap.copy(Bitmap.Config.ARGB_8888, false)).build()
         try {
-            val results = model.detect(image).landmarks()
+            val result = model.detect(image)
+            val results = result.landmarks()
             val points = results.singleOrNull()?.map {
                 Joint(it.x(), it.y(), minOf(it.visibility().orElse(0f), it.presence().orElse(0f)))
             }.orEmpty()
-            return Sample(time, points, bitmap.width.toFloat()/bitmap.height, results.size > 1)
+            val world = result.worldLandmarks().singleOrNull()?.map {
+                Joint(it.x(), it.y(), minOf(it.visibility().orElse(0f), it.presence().orElse(0f)), it.z())
+            }.orEmpty()
+            return Sample(time, points, bitmap.width.toFloat()/bitmap.height, results.size > 1, world)
         } finally {
             image.close()
         }

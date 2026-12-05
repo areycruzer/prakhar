@@ -14,12 +14,16 @@ class FieldView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val bounds = RectF()
+    private val clip = Path()
+    private val inset = RectF()
     var frame: Bitmap? = null
     var sample: Sample? = null
     var target: Target? = null
     var ghost: Sample? = null
     var mark: (Target) -> Unit = {}
     var live = false
+    var recording = false
+    var calibration: List<XY> = emptyList()
 
     private fun Canvas.line(x: Float,y: Float,x2: Float,y2: Float,color: Int, size: Float) {
         p.color=color
@@ -36,7 +40,10 @@ class FieldView(context: Context) : View(context) {
         p.color = Color.rgb(21,35,35)
         c.drawRoundRect(0f,0f,w,h,18*density,18*density,p)
         c.save()
-        c.clipPath(Path().apply { addRoundRect(RectF(0f,0f,w,h),18*density,18*density,Path.Direction.CW) })
+        inset.set(0f,0f,w,h)
+        clip.rewind()
+        clip.addRoundRect(inset,18*density,18*density,Path.Direction.CW)
+        c.clipPath(clip)
         if (image != null) {
             val scale = min(w/image.width,h/image.height)
             val dx = (w-image.width*scale)/2
@@ -102,11 +109,22 @@ class FieldView(context: Context) : View(context) {
                     c.drawCircle(x(it.x),y(it.y),2.7f*density,p)
                 }
             }
+            calibration.forEachIndexed { i, point ->
+                val cx=x(point.x.toFloat())
+                val cy=y(point.y.toFloat())
+                p.color=ink
+                c.drawCircle(cx,cy,12*density,p)
+                p.color=lime
+                p.textAlign=Paint.Align.CENTER
+                p.textSize=12*density
+                c.drawText((i+1).toString(),cx,cy+4*density,p)
+            }
             pose(ghost,0xff6fe3ff.toInt())
             pose(sample,lime)
             c.restore()
         }
         val label = when {
+            recording -> "●   RECORDING LOCALLY"
             live -> "●   LIVE CAMERA"
             image == null -> "FIELD SETUP"
             else -> "LOCAL REPLAY"
@@ -116,7 +134,7 @@ class FieldView(context: Context) : View(context) {
         p.typeface=Typeface.DEFAULT_BOLD
         p.textAlign=Paint.Align.LEFT
         c.drawRoundRect(12*density,12*density,p.measureText(label)+34*density,38*density,12*density,12*density,p)
-        p.color=lime
+        p.color=if(recording) 0xffffa6a0.toInt() else lime
         c.drawText(label,23*density,29*density,p)
         c.restore()
     }

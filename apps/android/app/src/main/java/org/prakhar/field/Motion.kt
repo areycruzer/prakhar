@@ -2,13 +2,13 @@ package org.prakhar.field
 
 import kotlin.math.*
 
-data class Joint(val x: Float, val y: Float, val confidence: Float) {
+data class Joint(val x: Float, val y: Float, val confidence: Float, val z: Float = 0f) {
     val visible get() = confidence >= .6f && x in 0f..1f && y in 0f..1f
 }
 data class Target(val x: Float, val y: Float, val radius: Float = .13f) {
     fun contains(p: Joint, aspect: Float) = p.visible && hypot((p.x - x) * aspect, p.y - y) <= radius
 }
-data class Sample(val time: Long, val points: List<Joint>, val aspect: Float, val multiple: Boolean = false) {
+data class Sample(val time: Long, val points: List<Joint>, val aspect: Float, val multiple: Boolean = false, val world: List<Joint> = emptyList()) {
     fun joint(i: Int) = points.getOrNull(i)?.takeIf { it.visible }
     fun knee(): Int? {
         val ids = listOf(listOf(23,25,27), listOf(24,26,28))
