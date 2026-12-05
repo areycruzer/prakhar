@@ -1,0 +1,34 @@
+{
+  "realm": "prakhar",
+  "enabled": true,
+  "registrationAllowed": false,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {"name": "athlete"},
+      {"name": "coach"},
+      {"name": "facility"},
+      {"name": "officer"}
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "prakhar-web",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://localhost:5173/*", "http://127.0.0.1:5173/*"],
+      "webOrigins": ["http://localhost:5173", "http://127.0.0.1:5173"],
+      "attributes": {"pkce.code.challenge.method": "S256"},
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {"included.custom.audience": "prakhar-api", "access.token.claim": "true"}
+        }
+      ]
+    }
+  ]
+}
