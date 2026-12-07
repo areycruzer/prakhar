@@ -67,7 +67,7 @@ class FieldSyncActivity : ComponentActivity() {
                 setTextColor(if(primary) ink else Color.WHITE)
                 background=RippleDrawable(ColorStateList.valueOf(0x33444444),GradientDrawable().apply {
                     cornerRadius=14*density
-                    setColor(if(primary) lime else Color.rgb(28,47,48))
+                    setColor(if(primary) lime else Color.rgb(41,42,68))
                 },null)
                 setOnClickListener { act() }
                 layout.addView(this,LinearLayout.LayoutParams(-1,(50*density).toInt()).apply { bottomMargin=(8*density).toInt() })

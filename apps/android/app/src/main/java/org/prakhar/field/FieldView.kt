@@ -6,9 +6,9 @@ import android.view.MotionEvent
 import android.view.View
 import kotlin.math.min
 
-val lime = Color.rgb(191, 249, 96)
-val ink = Color.rgb(12, 20, 21)
-val soft = Color.rgb(155, 178, 175)
+val lime = Color.rgb(218, 255, 103)
+val ink = Color.rgb(19, 19, 41)
+val soft = Color.rgb(186, 186, 207)
 
 class FieldView(context: Context) : View(context) {
     private val density = resources.displayMetrics.density
@@ -23,6 +23,7 @@ class FieldView(context: Context) : View(context) {
     var mark: (Target) -> Unit = {}
     var live = false
     var recording = false
+    var upperBodyOnly = false
     var calibration: List<XY> = emptyList()
 
     private fun Canvas.line(x: Float,y: Float,x2: Float,y2: Float,color: Int, size: Float) {
@@ -37,7 +38,7 @@ class FieldView(context: Context) : View(context) {
         val h = height.toFloat()
         val image = frame
         p.style = Paint.Style.FILL
-        p.color = Color.rgb(21,35,35)
+        p.color = Color.rgb(29, 30, 51)
         c.drawRoundRect(0f,0f,w,h,18*density,18*density,p)
         c.save()
         inset.set(0f,0f,w,h)
@@ -53,8 +54,8 @@ class FieldView(context: Context) : View(context) {
             c.drawBitmap(image,null,bounds,p)
         } else {
             bounds.setEmpty()
-            for (i in -6..6) c.line(w/2+i*w/16,h*.14f,w/2+i*w/4,h,0xff25403d.toInt(),1f)
-            for (i in 1..12) c.line(0f,h*(.14f+i*i/170f),w,h*(.14f+i*i/170f),0xff25403d.toInt(),1f)
+            for (i in -6..6) c.line(w/2+i*w/16,h*.14f,w/2+i*w/4,h,0xff353754.toInt(),1f)
+            for (i in 1..12) c.line(0f,h*(.14f+i*i/170f),w,h*(.14f+i*i/170f),0xff353754.toInt(),1f)
             val a = w*.21f
             val b = w*.79f
             c.line(a,h*.23f,b,h*.23f,soft,1.2f)
@@ -81,7 +82,8 @@ class FieldView(context: Context) : View(context) {
             if(!short) {
                 p.color=soft
                 p.textSize=12*density
-                c.drawText("Keep the phone steady and feet in view",w/2,(titleY+21*density).coerceAtMost(h-8*density),p)
+                val hint = if (upperBodyOnly) "Keep arms and shoulders in view" else "Keep the phone steady and feet in view"
+                c.drawText(hint,w/2,(titleY+21*density).coerceAtMost(h-8*density),p)
             }
         }
         fun x(v: Float) = bounds.left + v*bounds.width()
@@ -134,7 +136,7 @@ class FieldView(context: Context) : View(context) {
             image == null -> "FIELD SETUP"
             else -> "LOCAL REPLAY"
         }
-        p.color=0xde0c1415.toInt()
+        p.color=0xde131329.toInt()
         p.textSize = 10*density
         p.typeface=Typeface.DEFAULT_BOLD
         p.textAlign=Paint.Align.LEFT

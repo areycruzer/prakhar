@@ -24,9 +24,9 @@ import org.prakhar.field.soft
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-internal val surface = Color.rgb(22, 37, 39)
-internal val border = Color.rgb(48, 72, 73)
-internal val cyan = Color.rgb(126, 222, 236)
+internal val surface = Color.rgb(37, 38, 62)
+internal val border = Color.rgb(67, 68, 97)
+internal val cyan = Color.rgb(198, 187, 255)
 internal val amber = Color.rgb(249, 201, 132)
 
 internal class DevelopmentUi(private val context: Context) {

@@ -48,6 +48,16 @@ class MainActivity : ComponentActivity() {
     private var activeReviewId: String? = null
     private val archive by lazy { ReviewArchive(this) }
     private lateinit var record: Button
+    private lateinit var readiness: View
+    private lateinit var framing: CheckBox
+    private lateinit var steady: CheckBox
+    private lateinit var reviewRow: View
+    private lateinit var metricRow: View
+    private lateinit var importButton: Button
+    private val stageLabels = listOf("Setup", "Capture", "Review", "Saved")
+    private lateinit var stages: List<TextView>
+    private lateinit var coverage: ProgressBar
+    private var shownStage = -1
     private val arReview = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val evidence = result.data?.getStringExtra("evidence_ref")
         if (result.resultCode == RESULT_OK && evidence != null) launchSport("badminton", evidence)
@@ -104,7 +114,7 @@ class MainActivity : ComponentActivity() {
                 android.content.res.ColorStateList.valueOf(0x33444444),
                 GradientDrawable().also {
                     it.cornerRadius = 14.dp.toFloat()
-                    it.setColor(if (primary) lime else Color.rgb(34,49,49))
+                    it.setColor(if (primary) lime else Color.rgb(41, 42, 68))
                 }, null)
             setOnClickListener { action() }
         }
@@ -118,12 +128,13 @@ class MainActivity : ComponentActivity() {
             setPadding(16.dp,10.dp,16.dp,14.dp)
         }
         var rowHost = root
-        fun row(h: Int, vararg parts: Pair<View,Float>) {
+        fun row(h: Int, vararg parts: Pair<View,Float>): LinearLayout {
             val line = LinearLayout(this)
             parts.forEachIndexed { i,(v,weight) ->
                 line.addView(v,LinearLayout.LayoutParams(0,-1,weight).apply { if (i>0) leftMargin = 8.dp })
             }
             rowHost.addView(line,LinearLayout.LayoutParams(-1,h.dp).apply { bottomMargin=8.dp })
+            return line
         }
         val compact = resources.configuration.screenWidthDp < 370 ||
             resources.configuration.fontScale > 1.15f
@@ -131,23 +142,33 @@ class MainActivity : ComponentActivity() {
             maxLines=1
             setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP)
         }
-        row(48, text("PRAKHAR",if(compact) 13 else 17,lime)
+        sport = when (intent.getStringExtra("home_action")) {
+            "squat" -> 4
+            "samarth" -> 5
+            else -> 0
+        }
+        row(48, text("Gati Lab",if(compact) 15 else 18,lime)
             .apply { letterSpacing=.02f; maxLines=1; typeface=Typeface.DEFAULT_BOLD } to 1.24f,
             btn("Sports") { launchSport() }.fitLabel() to .9f,
             btn("Athletes") { startActivity(Intent().setClassName(this, "org.prakhar.field.development.DevelopmentActivity")) }.fitLabel() to 1.07f,
             btn("History") { showHistory() }.fitLabel() to .97f)
         title = btn(sports[sport]+"  ▾") { chooseSport() }.fitLabel()
         task = text(labels[sport],if(compact) 15 else 19).apply { maxLines=2 }
-        row(48,task to 1.55f, title to 1.18f,btn("AR court") {
-            pause()
-            if (live) finishRun()
-            camera?.unbindAll()
-            arReview.launch(Intent(this,org.prakhar.field.ar.CourtActivity::class.java))
-        }.fitLabel() to 1f)
+        row(48, task to 1.55f, title to 1.18f, btn("AR court", action = ::openCourt).fitLabel() to 1f)
+        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        stages = stageLabels.map { label ->
+            text(label, 12, soft).apply {
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            }
+        }
+        if (!landscape) row(30, *stages.map { it to 1f }.toTypedArray())
         view=FieldView(this).apply {
             contentDescription="Analysis image. Tap to set a fixed two-dimensional target."
             mark = { zone ->
-                if (sport < 4) { target = zone; invalidate(); refresh() }
+                if (sport < 4) { activeReviewId = null; target = zone; invalidate(); refresh() }
             }
         }
         val cameraLayout = LinearLayout(this).apply {
@@ -155,7 +176,6 @@ class MainActivity : ComponentActivity() {
             addView(view, LinearLayout.LayoutParams(-1, -1))
         }
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val work = LinearLayout(this).apply {
             orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             addView(cameraLayout, if (landscape) LinearLayout.LayoutParams(0, -1, 1.2f)
@@ -178,9 +198,36 @@ class MainActivity : ComponentActivity() {
             })
         }
         rowHost = panel
+        if (landscape) row(30, *stages.map { it to 1f }.toTypedArray())
+        fun readinessCheck(label: String) = CheckBox(this).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            maxLines = 2
+            buttonTintList = android.content.res.ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(lime, soft)
+            )
+            setPadding(5.dp, 0, 0, 0)
+        }
+        steady = readinessCheck("Phone steady")
+        framing = readinessCheck("")
+        readiness = row(48, steady to 1f, framing to 1.15f)
         panel.addView(scrub,LinearLayout.LayoutParams(-1,48.dp))
-        metrics = List(3) { text("—",18).apply { gravity=Gravity.CENTER } }
-        row(48,*metrics.map { it to 1f }.toTypedArray())
+        metrics = List(3) {
+            text("—",18).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(10, 18, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            }
+        }
+        metricRow = row(39, *metrics.map { it to 1f }.toTypedArray())
+        coverage = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            progressTintList = android.content.res.ColorStateList.valueOf(lime)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(57, 58, 88))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        panel.addView(coverage, LinearLayout.LayoutParams(-1, 7.dp))
         metrics[2].setOnClickListener {
             if (!running) {
                 val events = when {
@@ -210,7 +257,7 @@ class MainActivity : ComponentActivity() {
             refresh()
         }
         save = btn("Save review") { saveReview() }
-        row(48,play to 1f,ghost to 1f,save to 1.25f)
+        reviewRow = row(48,play to 1f,ghost to 1f,save to 1.25f)
         record = btn("Record video") { toggleRecording() }.apply { visibility=View.GONE }
         options = btn("Tools") { tools() }
         row(48,options to 1f, record to 1f)
@@ -223,7 +270,8 @@ class MainActivity : ComponentActivity() {
                 else -> permission.launch(Manifest.permission.CAMERA)
             }
         }
-        row(54,start to 1f,btn("Import clip") { pause(); pick.launch(arrayOf("video/*")) } to 1f)
+        importButton = btn("Import clip") { pause(); pick.launch(arrayOf("video/*")) }
+        row(54,start to 1f,importButton to 1f)
         if(landscape) {
             val sources=panel.getChildAt(panel.childCount-1)
             panel.removeView(sources)
@@ -234,16 +282,67 @@ class MainActivity : ComponentActivity() {
         }
         setContentView(root)
         reset()
-        if (intent.action==Intent.ACTION_VIEW && state==null) intent.data?.takeIf { it.scheme=="content" }?.let { openClip(it) }
+        if (state == null) {
+            if (intent.action == Intent.ACTION_VIEW) {
+                intent.data?.takeIf { it.scheme == "content" }?.let { openClip(it) }
+            } else when (intent.getStringExtra("home_action")) {
+                "ar" -> openCourt()
+                "history" -> showHistory()
+                "import" -> importButton.performClick()
+            }
+        }
         if (state==null) executor.execute {
             val expire=System.currentTimeMillis()-24*60*60*1000L
             cacheDir.listFiles()?.filter { it.name.startsWith("review-copy-") || it.name.startsWith("replay-") || it.name.startsWith("take-") }
                 ?.filter { it.lastModified()<expire }?.forEach { it.delete() }
         }
     }
+    private fun openCourt() {
+        pause()
+        if (live) finishRun()
+        camera?.unbindAll()
+        arReview.launch(Intent(this, org.prakhar.field.ar.CourtActivity::class.java))
+    }
+
+    private fun updateStage() {
+        val stage = when {
+            running || finalizing -> 1
+            tracks.isEmpty() -> 0
+            activeReviewId != null -> 3
+            else -> 2
+        }
+        if (stage == shownStage) return
+        shownStage = stage
+        stages.forEachIndexed { i, label ->
+            val name = stageLabels[i]
+            val complete = i < stage || stage == 3
+            label.text = if (complete) "✓  $name" else name
+            label.contentDescription = when {
+                complete -> "$name complete"
+                i == stage -> "Current step, $name"
+                else -> name
+            }
+            label.setTextColor(when {
+                complete -> lime
+                i == stage -> Color.WHITE
+                else -> soft
+            })
+            label.background = GradientDrawable().apply {
+                cornerRadius = 9.dp.toFloat()
+                setColor(when {
+                    complete -> Color.rgb(48, 61, 43)
+                    i == stage -> Color.rgb(85, 66, 182)
+                    else -> Color.rgb(32, 33, 55)
+                })
+            }
+        }
+    }
+
     private fun chooseSport() {
         pause()
         AlertDialog.Builder(this).setTitle("Choose a review").setItems(sports.toTypedArray()) { _, i ->
+            if (sport != i || view.target != null || marks != PhaseMarks()) activeReviewId = null
+            framing.isChecked = false
             sport=i
             title.text=sports[i]+"  ▾"
             task.text=labels[i]
@@ -274,6 +373,8 @@ class MainActivity : ComponentActivity() {
         marks=PhaseMarks()
         camera?.unbindAll()
         pause()
+        steady.isChecked = false
+        framing.isChecked = false
         tracks.clear()
         thumbs.clear()
         view.apply { frame=null; sample=null; target=null; ghost=null; live=false; invalidate() }
@@ -281,7 +382,6 @@ class MainActivity : ComponentActivity() {
         running=false
         scrub.progress=0
         refresh()
-        status.text="Live camera or a short clip. Processing stays on this phone."
     }
     private fun show(index: Int) {
         if (index !in tracks.indices) return
@@ -303,7 +403,33 @@ class MainActivity : ComponentActivity() {
         else -> s.joint(27)!=null || s.joint(28)!=null
     }
     private fun refresh() {
+        updateStage()
         val visible=tracks.count(::usable)
+        val hasSamples = tracks.isNotEmpty()
+        val reviewing = hasSamples && !running && !finalizing
+        readiness.visibility = if (hasSamples || running || finalizing) View.GONE else View.VISIBLE
+        if (readiness.visibility == View.VISIBLE) {
+            framing.text = when (sport) {
+                4 -> "Knees visible"
+                5 -> "Arms visible"
+                else -> "Feet visible"
+            }
+        }
+        scrub.visibility = if (reviewing) View.VISIBLE else View.GONE
+        metricRow.visibility = if (hasSamples) View.VISIBLE else View.GONE
+        coverage.visibility = metricRow.visibility
+        coverage.max = tracks.size.coerceAtLeast(1)
+        coverage.progress = visible
+        reviewRow.visibility = if (reviewing || (live && hasSamples)) View.VISIBLE else View.GONE
+        play.visibility = if (reviewing) View.VISIBLE else View.GONE
+        save.visibility = play.visibility
+        importButton.visibility = if (running || finalizing) View.GONE else View.VISIBLE
+        view.upperBodyOnly = sport == 5
+        view.contentDescription = when {
+            !hasSamples -> if (sport == 5) "Frame one athlete with arms and shoulders in view." else "Frame one athlete with feet in view."
+            sport < 4 -> "Analysis image. Tap to set a fixed two-dimensional target."
+            else -> "Movement review for ${sports[sport]}."
+        }
         val ambiguous=tracks.any { it.multiple }
         val eligible=canReview(visible,tracks.size,ambiguous)
         val s=tracks.getOrNull(scrub.progress)
@@ -350,7 +476,7 @@ class MainActivity : ComponentActivity() {
             finalizing -> "Finalizing local video…"
             recording!=null -> "Recording without audio · stop when the drill ends"
             s==null && live -> "Waiting for the first camera frame…"
-            s==null -> "Open a clip or start the camera to review movement."
+            s==null -> "Choose the live camera or a clip. Processing stays on this phone."
             ambiguous -> "Multiple people detected. Isolate one athlete and retake."
             !running && !eligible -> "Too few usable samples. Retake with one athlete clearly in view."
             !usable(s) -> "No clear ${if (sport==5) "upper body" else "leg view"}. Reframe or choose another sample."
@@ -358,7 +484,8 @@ class MainActivity : ComponentActivity() {
             ref!=null && view.ghost!=null -> "${if (comparePhase) "Phase" else "Elapsed"} comparison · A ${metrics[0].text} / B ${"%.2f".format(Locale.US,view.ghost!!.time/1000.0)} s"
             view.ghost!=null -> "Blue is the pinned pose. Compare only from a fixed camera."
             sport==5 -> "Review visible arm movement. No lower-body score."
-            sport==4 -> "Estimated from this clip’s angle range. Tap the count to review."
+            sport==4 && live -> "Keep both knees in view. Stop to review each cycle."
+            sport==4 -> "Tap the cycle count to replay each detected movement."
             zone==null -> "Tap the image to mark a fixed target for ankle entries."
             else -> "2D entries only. Tap the count to replay or the image to move the target."
         }
@@ -581,12 +708,16 @@ class MainActivity : ComponentActivity() {
             if(sport==0 && save.isEnabled) {
                 actions["Mark outer-corner contact"] = {
                     marks = PhaseMarks(out=scrub.progress)
+                    activeReviewId = null
                     refreshAlignment()
+                    refresh()
                     status.text="Corner confirmed at ${metrics[0].text}. Advance to the base return."
                 }
                 if(marks.out?.let { scrub.progress>it }==true) actions["Mark confirmed return to base"] = {
                     marks=marks.copy(back=scrub.progress)
+                    activeReviewId = null
                     refreshAlignment()
+                    refresh()
                     status.text="Return confirmed · ${recoveryDuration()} s since corner contact."
                 }
             }
@@ -687,10 +818,14 @@ class MainActivity : ComponentActivity() {
                     runOnUiThread {
                         if (!isDestroyed) {
                             storing=false
-                            if(generation==originalGeneration) activeReviewId=result.getOrNull()?.id
+                            val current = generation == originalGeneration && sport == selection &&
+                                view.target == target && marks == savedMarks
+                            if (current && result.isSuccess) activeReviewId = result.getOrThrow().id
                             refresh()
-                            status.text=if (result.isSuccess) "Saved locally. Open History to review or delete." else
+                            val message = if (result.isSuccess) "Saved locally. Open History to review or delete." else
                                 "Could not save the selected evidence. Check storage or try landmarks only."
+                            if (current) status.text = message
+                            else Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                         }
                     }
                 }

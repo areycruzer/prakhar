@@ -96,7 +96,7 @@ class CourtActivity : ComponentActivity() {
             onPause()
             visibility = View.INVISIBLE
         }
-        val camera = FrameLayout(this).apply { setBackgroundColor(Color.rgb(21, 35, 35)) }
+        val camera = FrameLayout(this).apply { setBackgroundColor(Color.rgb(29, 30, 51)) }
         camera.addView(surface)
         hint = label("Place a floor target.\n\nMark a second point 50 cm away with a tape measure. Then clear the area and scan the floor. Pose and projected entries run on this phone.", 17, Color.WHITE).apply {
             gravity = Gravity.CENTER
@@ -159,7 +159,7 @@ class CourtActivity : ComponentActivity() {
         isAllCaps = false
         setTextColor(if (primary) ink else Color.WHITE)
         background = GradientDrawable().apply {
-            setColor(if (primary) lime else Color.rgb(34, 49, 49))
+            setColor(if (primary) lime else Color.rgb(41, 42, 68))
             cornerRadius = 14.dp.toFloat()
         }
         setOnClickListener { click() }
