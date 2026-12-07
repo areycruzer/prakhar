@@ -14,6 +14,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -24,6 +26,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.widget.doAfterTextChanged
 import java.text.DateFormat
 import java.util.Date
 import java.util.UUID
@@ -33,12 +36,12 @@ import org.prakhar.field.ReviewArchive
 import org.prakhar.field.SourcePlayerActivity
 
 class SportsActivity : ComponentActivity() {
-    private val surfaceColor = Color.rgb(11, 22, 24)
-    private val card = Color.rgb(22, 40, 42)
-    private val light = Color.rgb(243, 252, 246)
-    private val muted = Color.rgb(173, 201, 194)
-    private val lime = Color.rgb(194, 248, 98)
-    private val cyan = Color.rgb(104, 225, 229)
+    private val surfaceColor = Color.rgb(19, 19, 41)
+    private val card = Color.rgb(37, 38, 62)
+    private val light = Color.rgb(248, 248, 255)
+    private val muted = Color.rgb(192, 191, 214)
+    private val lime = Color.rgb(218, 255, 103)
+    private val lavender = Color.rgb(198, 182, 255)
     private val amber = Color.rgb(255, 188, 100)
     private val dip get() = resources.displayMetrics.density
     private fun dp(n: Int) = (n * dip + 0.5f).toInt()
@@ -48,7 +51,8 @@ class SportsActivity : ComponentActivity() {
     private lateinit var scroll: ScrollView
     private var selected: Sport? = null
     private var opened: Long? = null
-    private var query = ""
+    private var libraryGroup = "All"
+    private var librarySearch = ""
     private var sourceReference = ""
     private var editor: (() -> Unit)? = null
     private var editorState: (() -> Bundle)? = null
@@ -76,7 +80,10 @@ class SportsActivity : ComponentActivity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         store = SportStore(this)
         sourceReference = intent.getStringExtra("evidence_ref").orEmpty().take(180)
-        val initialKey = savedInstanceState?.getString("sport") ?: intent.getStringExtra("sport_id")
+        libraryGroup = savedInstanceState?.getString("libraryGroup") ?: "All"
+        librarySearch = savedInstanceState?.getString("librarySearch").orEmpty()
+        val initialKey = if (savedInstanceState == null) intent.getStringExtra("sport_id")
+            else savedInstanceState.getString("sport")
         val sport = sports.firstOrNull { it.id == initialKey }
         val sessionId = savedInstanceState?.getLong("session", -1L)?.takeIf { it > 0 }
         when {
@@ -112,6 +119,8 @@ class SportsActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("libraryGroup", libraryGroup)
+        outState.putString("librarySearch", librarySearch)
         outState.putString("sport", selected?.id)
         opened?.let { outState.putLong("session", it) }
         editorState?.invoke()?.let { outState.putBundle("editor", it) }
@@ -146,37 +155,88 @@ class SportsActivity : ComponentActivity() {
     private fun showLibrary() {
         selected = null
         opened = null
-        viewPage("← Field camera", ::finish)
-        h1(root, "Sport sessions")
-        paragraph(root, "Open a discipline to review a set, save a session or compare earlier evidence.")
-        val controls = horizontal(root)
-        listOf("All", "Court", "Field", "Track", "Pool", "Hall", "Records").let { groups ->
-            val picker = Spinner(this, Spinner.MODE_DROPDOWN)
-            picker.contentDescription = "Filter sports"
-            val adapter = adapter(groups)
-            picker.adapter = adapter
-            picker.minimumHeight = dp(48)
-            val selectedIndex = groups.indexOf(query).coerceAtLeast(0)
-            picker.setSelection(selectedIndex)
-            controls.addView(picker, LinearLayout.LayoutParams(-1, dp(48)))
-            val list = column(root)
-            fun populate(filter: String) {
-                list.removeAllViews()
-                sports.filter { filter == "All" || it.group == filter }.forEach { sport ->
-                    val item = tile(list)
-                    small(item, sport.group.uppercase(), cyan)
-                    actionable(item, sport.name, sport.exercise) { showSport(sport) }
+        viewPage("← Back", ::finish)
+        h1(root, "Sport sessions").isAccessibilityHeading = true
+        val search = input(root, null, librarySearch).apply {
+            hint = "Search sports or drills"
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setSelection(text.length)
+            setOnEditorActionListener { _, action, _ ->
+                if (action != EditorInfo.IME_ACTION_SEARCH) return@setOnEditorActionListener false
+                getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
+                clearFocus()
+                true
+            }
+        }
+        val controls = horizontal(root).apply { gravity = Gravity.CENTER_VERTICAL }
+        val count = small(controls, "", lavender).apply {
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        val groups = listOf("All", "Court", "Field", "Track", "Pool", "Hall", "Records")
+        val filter = Spinner(this, Spinner.MODE_DROPDOWN).apply {
+            contentDescription = "Filter sports"
+            adapter = adapter(groups)
+            minimumHeight = dp(48)
+            minimumWidth = dp(114)
+            backgroundTintList = ColorStateList.valueOf(lavender)
+            setSelection(groups.indexOf(libraryGroup).coerceAtLeast(0))
+            controls.addView(this, LinearLayout.LayoutParams(-2, -2))
+        }
+        val list = column(root)
+        fun populate() {
+            list.removeAllViews()
+            val term = librarySearch.trim()
+            val matches = sports.filter { sport ->
+                (libraryGroup == "All" || sport.group == libraryGroup) &&
+                    (sport.name.contains(term, ignoreCase = true) || sport.exercise.contains(term, ignoreCase = true))
+            }
+            count.text = if (matches.size == 1) "1 sport" else "${matches.size} sports"
+            if (matches.isEmpty()) {
+                paragraph(list, "No matching sports. Try a different name or drill.")
+                button(list, "Clear filters", false) {
+                    libraryGroup = "All"
+                    filter.setSelection(0)
+                    search.text.clear()
                 }
             }
-            populate(groups[selectedIndex])
-            picker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, index: Int, id: Long) {
-                    query = groups[index]
-                    populate(query)
+            matches.forEach { sport ->
+                val row = horizontal(list).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(68)
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                    background = RippleDrawable(ColorStateList.valueOf(Color.argb(52, 198, 182, 255)),
+                        rounded(card, 14), null)
+                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) }
+                    isFocusable = true
+                    contentDescription = "${sport.name}. ${sport.exercise}"
+                    setOnClickListener {
+                        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(search.windowToken, 0)
+                        showSport(sport)
+                    }
                 }
+                val names = column(row).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+                text(names, sport.name, 17, light, true)
+                text(names, sport.exercise, 13, muted)
+                small(row, sport.group, lavender).apply {
+                    layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) }
+                }
+            }
+        }
+        populate()
+        search.doAfterTextChanged {
+            librarySearch = it?.toString().orEmpty()
+            populate()
+        }
+        filter.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, index: Int, id: Long) {
+                if (libraryGroup == groups[index]) return
+                libraryGroup = groups[index]
+                populate()
+            }
 
-                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
-            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
         }
     }
 
@@ -184,11 +244,11 @@ class SportsActivity : ComponentActivity() {
         selected = sport
         opened = null
         viewPage("← Sports", ::showLibrary)
-        small(root, sport.group.uppercase(), cyan)
+        small(root, sport.group.uppercase(), lavender)
         h1(root, sport.name)
         h2(root, sport.exercise)
         paragraph(root, sport.protocol)
-        if (sourceReference.isNotBlank()) paragraph(root, "Available evidence: $sourceReference", cyan)
+        if (sourceReference.isNotBlank()) paragraph(root, "Available evidence: $sourceReference", lavender)
         button(root, "New session", true) { createSession(sport) }
         val sessions = store.sessions(sport.id)
         val example = sessions.firstOrNull(Session::fictional)
@@ -240,7 +300,7 @@ class SportsActivity : ComponentActivity() {
         selected = sport
         opened = id
         viewPage("← ${sport.name} sessions") { showSport(sport) }
-        small(root, if (session.fictional) "FICTIONAL EXAMPLE" else "ON THIS PHONE", if (session.fictional) amber else cyan)
+        small(root, if (session.fictional) "FICTIONAL EXAMPLE" else "ON THIS PHONE", if (session.fictional) amber else lavender)
         h1(root, session.title)
         paragraph(root, "${session.subject} · ${session.setup}")
         val events = store.observations(id)
@@ -343,7 +403,7 @@ class SportsActivity : ComponentActivity() {
             val previous = sport.result(matched.second)
             val latest = sport.result(current)
             val box = tile(base)
-            small(box, "COMPARABLE BASELINE", cyan)
+            small(box, "COMPARABLE BASELINE", lavender)
             h2(box, "${previous.value}  →  ${latest.value}")
             paragraph(box, "${matched.first} · ${latest.label}\n${previous.detail}")
         }
@@ -368,7 +428,7 @@ class SportsActivity : ComponentActivity() {
             "serve" -> "BY SERVE PATTERN"
             "unit" -> "BY PLAYING UNIT"
             else -> "BY ${key.uppercase()}"
-        }, cyan)
+        }, lavender)
         groups.entries.take(18).forEach { (value, subset) ->
             val result = sport.result(subset)
             paragraph(box, "$value   ${result.value} · ${result.detail}")
@@ -378,7 +438,7 @@ class SportsActivity : ComponentActivity() {
     private fun showEditor(sport: Sport, session: Session, observation: Observation?, rows: List<Values>, draft: Bundle? = null) {
         viewPage("← Session") { showSession(sport, session.id) }
         editor = { showSession(sport, session.id) }
-        small(root, if (session.fictional) "FICTIONAL EXAMPLE" else "COACH REVIEW", if (session.fictional) amber else cyan)
+        small(root, if (session.fictional) "FICTIONAL EXAMPLE" else "COACH REVIEW", if (session.fictional) amber else lavender)
         h1(root, if (observation == null) "Add ${sport.event}" else "Review ${sport.event}")
         paragraph(root, sport.protocol)
         val values = observation?.values.orEmpty().toMutableMap()
@@ -479,7 +539,7 @@ class SportsActivity : ComponentActivity() {
             h2(root, "Correction history")
             store.revisions(session.id, observation.id).forEach { revision ->
                 val item = tile(root)
-                small(item, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(revision.time)), cyan)
+                small(item, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(revision.time)), lavender)
                 h2(item, revision.reason)
                 revision.initial?.let { paragraph(item, "Earlier · ${describe(sport, it)}") }
                 paragraph(item, "Saved · ${describe(sport, revision.updated)}")
@@ -509,7 +569,7 @@ class SportsActivity : ComponentActivity() {
 
     private fun timingControls(parent: LinearLayout, sport: Sport, inputs: Map<String,EditText>, menus: Map<String,Spinner>) {
         val tools = tile(parent)
-        small(tools, "MANUAL STOPWATCH", cyan)
+        small(tools, "MANUAL STOPWATCH", lavender)
         var started = 0L
         var split = false
         if (sport.id == "athletics") {
@@ -595,7 +655,7 @@ class SportsActivity : ComponentActivity() {
     }
 
     private fun summary(parent: LinearLayout, result: Result) {
-        small(parent, result.label.uppercase(), cyan)
+        small(parent, result.label.uppercase(), lavender)
         text(parent, result.value, 44, lime, bold = true)
         paragraph(parent, result.detail)
         val numerator = result.numerator
@@ -661,7 +721,7 @@ class SportsActivity : ComponentActivity() {
             minHeight = dp(52)
             setPadding(dp(12), dp(7), dp(12), dp(7))
             setTextColor(if (primary) surfaceColor else light)
-            background = RippleDrawable(ColorStateList.valueOf(Color.argb(52, 150, 195, 170)),
+            background = RippleDrawable(ColorStateList.valueOf(Color.argb(52, 198, 182, 255)),
                 rounded(if (primary) lime else card, 14), null)
             setOnClickListener { action() }
             parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply {
@@ -679,7 +739,7 @@ class SportsActivity : ComponentActivity() {
         parent.contentDescription = "$title. $detail"
         label.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         description.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        parent.background = RippleDrawable(ColorStateList.valueOf(Color.argb(52, 150, 195, 170)), rounded(card, 18), null)
+        parent.background = RippleDrawable(ColorStateList.valueOf(Color.argb(52, 198, 182, 255)), rounded(card, 18), null)
         parent.setOnClickListener { action() }
     }
 
