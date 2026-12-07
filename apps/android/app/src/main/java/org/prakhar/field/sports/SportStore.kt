@@ -8,12 +8,12 @@ import org.json.JSONObject
 
 internal data class Session(
     val id: Long, val sport: String, val title: String, val subject: String, val setup: String,
-    val fictional: Boolean, val revision: Long, val created: Long
+    val fictional: Boolean, val revision: Long, val created: Long, val profileId: String? = null
 )
 internal data class Observation(val id: Long, val values: Values, val evidence: String, val source: String)
 internal data class Revision(val initial: String?, val updated: String, val reason: String, val time: Long)
 
-internal class SportStore(context: Context) : SQLiteOpenHelper(context, "sport-sessions.db", null, 1) {
+internal class SportStore(context: Context) : SQLiteOpenHelper(context, "sport-sessions.db", null, 2) {
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
@@ -23,7 +23,8 @@ internal class SportStore(context: Context) : SQLiteOpenHelper(context, "sport-s
         db.execSQL("""CREATE TABLE sessions (
             id INTEGER PRIMARY KEY AUTOINCREMENT, sport TEXT NOT NULL, title TEXT NOT NULL,
             subject TEXT NOT NULL, setup TEXT NOT NULL, fictional INTEGER NOT NULL DEFAULT 0,
-            revision INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+            revision INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL,
+            profile_id TEXT CHECK (profile_id IS NULL OR fictional = 0)
         )""")
         db.execSQL("""CREATE TABLE observations (
             id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -38,28 +39,47 @@ internal class SportStore(context: Context) : SQLiteOpenHelper(context, "sport-s
         db.execSQL("CREATE INDEX session_observations ON observations(session_id, id)")
         db.execSQL("CREATE INDEX event_revisions ON revisions(event_id, id)")
         db.execSQL("CREATE UNIQUE INDEX sport_example ON sessions(sport) WHERE fictional=1")
+        db.execSQL("CREATE INDEX personal_history ON sessions(profile_id, id)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) =
-        error("No migration from sports database version $oldVersion to $newVersion.")
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        check(oldVersion == 1 && newVersion == 2) { "Unexpected sports schema $oldVersion to $newVersion" }
+        // A matching display name alone cannot attribute somebody else's records to the owner.
+        db.execSQL("ALTER TABLE sessions ADD COLUMN profile_id TEXT CHECK (profile_id IS NULL OR fictional = 0)")
+        db.execSQL("CREATE INDEX personal_history ON sessions(profile_id, id)")
+    }
 
-    fun sessions(sport: String): List<Session> = readableDatabase.query(
-        "sessions", null, "sport=?", arrayOf(sport), null, null, "fictional, id DESC"
+    fun sportsWithRecords(): Set<String> = readableDatabase.rawQuery(
+        "SELECT DISTINCT sport FROM sessions WHERE fictional = 0", null
+    ).use { rows ->
+        buildSet { while (rows.moveToNext()) add(rows.getString(0)) }
+    }
+
+    fun sessions(sport: String): List<Session> = readSessions("sport=?", sport, "fictional, id DESC")
+
+    fun sessionsForProfile(profileId: String): List<Session> =
+        readSessions("profile_id=? AND fictional=0", profileId, "id DESC")
+
+    private fun readSessions(where: String, value: String, order: String): List<Session> = readableDatabase.query(
+        "sessions", null, where, arrayOf(value), null, null, order
     ).use { rows ->
         buildList {
             while (rows.moveToNext()) add(Session(
-                rows.getLong(rows.getColumnIndexOrThrow("id")), sport,
+                rows.getLong(rows.getColumnIndexOrThrow("id")),
+                rows.getString(rows.getColumnIndexOrThrow("sport")),
                 rows.getString(rows.getColumnIndexOrThrow("title")),
                 rows.getString(rows.getColumnIndexOrThrow("subject")),
                 rows.getString(rows.getColumnIndexOrThrow("setup")),
                 rows.getInt(rows.getColumnIndexOrThrow("fictional")) != 0,
                 rows.getLong(rows.getColumnIndexOrThrow("revision")),
-                rows.getLong(rows.getColumnIndexOrThrow("created"))
+                rows.getLong(rows.getColumnIndexOrThrow("created")),
+                rows.getString(rows.getColumnIndexOrThrow("profile_id"))
             ))
         }
     }
 
-    fun create(sport: Sport, title: String, subject: String, setup: String, example: Boolean = false): Long {
+    fun create(sport: Sport, title: String, subject: String, setup: String, example: Boolean = false,
+               profileId: String? = null): Long {
         require(title.isNotBlank() && title.length <= 120 && subject.isNotBlank() && subject.length <= 120 &&
             setup.isNotBlank() && setup.length <= 120)
         val db = writableDatabase
@@ -79,6 +99,7 @@ internal class SportStore(context: Context) : SQLiteOpenHelper(context, "sport-s
                 put("subject", subject)
                 put("setup", setup)
                 put("fictional", if (example) 1 else 0)
+                if (!example && !profileId.isNullOrBlank()) put("profile_id", profileId)
                 put("created", now)
             })
             if (example) sport.fixture().forEach { value ->

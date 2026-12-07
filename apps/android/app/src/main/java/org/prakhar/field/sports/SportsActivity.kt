@@ -18,6 +18,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -32,6 +33,7 @@ import java.util.Date
 import java.util.UUID
 import java.util.concurrent.Executors
 import org.json.JSONObject
+import org.prakhar.field.PersonalProfile
 import org.prakhar.field.ReviewArchive
 import org.prakhar.field.SourcePlayerActivity
 
@@ -46,6 +48,7 @@ class SportsActivity : ComponentActivity() {
     private val dip get() = resources.displayMetrics.density
     private fun dp(n: Int) = (n * dip + 0.5f).toInt()
 
+    private val profile by lazy { PersonalProfile.load(this) }
     private lateinit var store: SportStore
     private lateinit var root: LinearLayout
     private lateinit var scroll: ScrollView
@@ -85,12 +88,20 @@ class SportsActivity : ComponentActivity() {
         val initialKey = if (savedInstanceState == null) intent.getStringExtra("sport_id")
             else savedInstanceState.getString("sport")
         val sport = sports.firstOrNull { it.id == initialKey }
-        val sessionId = savedInstanceState?.getLong("session", -1L)?.takeIf { it > 0 }
+        val sessionId = if (savedInstanceState != null) {
+            savedInstanceState.getLong("session", -1L).takeIf { it > 0 }
+        } else {
+            intent.getLongExtra("personal_session_id", -1L).takeIf { it > 0 }
+        }
         when {
             sport != null && sessionId != null -> {
                 val draft = savedInstanceState?.getBundle("editor")
                 val existing = store.sessions(sport.id).firstOrNull { it.id == sessionId }
-                if (draft != null && existing != null) {
+                if (savedInstanceState == null && (existing == null || existing.fictional ||
+                        existing.profileId == null || existing.profileId != profile?.id)) {
+                    showLibrary()
+                    notify("This personal session is unavailable.")
+                } else if (draft != null && existing != null) {
                     val observations = store.observations(sessionId)
                     val id = draft.getLong("observation")
                     val observation = observations.firstOrNull { it.id == id }
@@ -174,7 +185,9 @@ class SportsActivity : ComponentActivity() {
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        val groups = listOf("All", "Court", "Field", "Track", "Pool", "Hall", "Records")
+        val choices = profile?.disciplines ?: sports
+        val groups = listOf("All") + choices.map { it.group }.distinct()
+        if (libraryGroup !in groups) libraryGroup = "All"
         val filter = Spinner(this, Spinner.MODE_DROPDOWN).apply {
             contentDescription = "Filter sports"
             adapter = adapter(groups)
@@ -188,7 +201,7 @@ class SportsActivity : ComponentActivity() {
         fun populate() {
             list.removeAllViews()
             val term = librarySearch.trim()
-            val matches = sports.filter { sport ->
+            val matches = choices.filter { sport ->
                 (libraryGroup == "All" || sport.group == libraryGroup) &&
                     (sport.name.contains(term, ignoreCase = true) || sport.exercise.contains(term, ignoreCase = true))
             }
@@ -225,6 +238,18 @@ class SportsActivity : ComponentActivity() {
             }
         }
         populate()
+        val hiddenWithHistory = if (choices.size == sports.size) emptyList() else {
+            val recorded = store.sportsWithRecords()
+            sports.filter { it !in choices && it.id in recorded }
+        }
+        if (hiddenWithHistory.isNotEmpty()) {
+            button(root, "Past sessions in other sports", false) {
+                AlertDialog.Builder(this).setTitle("Saved sports")
+                    .setItems(hiddenWithHistory.map { it.name }.toTypedArray()) { _, index ->
+                        showSport(hiddenWithHistory[index])
+                    }.setNegativeButton("Close", null).show()
+            }
+        }
         search.doAfterTextChanged {
             librarySearch = it?.toString().orEmpty()
             populate()
@@ -273,11 +298,26 @@ class SportsActivity : ComponentActivity() {
             setPadding(dp(20), 0, dp(20), 0)
         }
         val title = input(form, "Session title", "Practice")
-        val subject = input(form, "Athlete or unit", "Anonymous")
+        val owner = profile
+        val subject = input(form, "Athlete or unit", owner?.name ?: "Anonymous")
+        val personal = owner?.let { person ->
+            CheckBox(this).apply {
+                text = "Add to my progress"
+                setTextColor(light)
+                minHeight = dp(48)
+                isChecked = subject.text.toString().trim() == person.name
+                form.addView(this)
+                subject.doAfterTextChanged {
+                    isEnabled = it?.toString()?.trim() == person.name
+                    if (!isEnabled) isChecked = false
+                }
+            }
+        }
         val setup = input(form, "Comparable setup", "")
         setup.hint = "For example, court A · same protocol"
         val error = paragraph(form, "", amber)
-        val dialog = AlertDialog.Builder(this).setTitle("New ${sport.name.lowercase()} session").setView(form)
+        val dialog = AlertDialog.Builder(this).setTitle("New ${sport.name.lowercase()} session")
+            .setView(ScrollView(this).apply { addView(form) })
             .setNegativeButton("Cancel", null).setPositiveButton("Create", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -285,7 +325,8 @@ class SportsActivity : ComponentActivity() {
                 if (content.any { it.isEmpty() || it.length > 120 }) {
                     error.text = "Fill all three fields in 120 characters or fewer."
                 } else {
-                    val id = store.create(sport, content[0], content[1], content[2])
+                    val personalId = owner?.takeIf { personal?.isChecked == true && it.name == content[1] }?.id
+                    val id = store.create(sport, content[0], content[1], content[2], profileId = personalId)
                     dialog.dismiss()
                     showSession(sport, id)
                 }

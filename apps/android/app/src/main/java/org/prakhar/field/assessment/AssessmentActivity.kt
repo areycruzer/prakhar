@@ -10,6 +10,8 @@ import org.prakhar.field.development.DevelopmentUi
 import org.prakhar.field.development.Field
 import org.prakhar.field.development.amber
 import org.prakhar.field.development.cyan
+import org.prakhar.field.PersonalProfile
+import org.prakhar.field.sports.sports
 import org.prakhar.field.ink
 import org.prakhar.field.lime
 import java.time.LocalDate
@@ -24,10 +26,10 @@ class AssessmentActivity : ComponentActivity() {
     private var selectedAttempt: String? = null
     private lateinit var root: LinearLayout
     private lateinit var scroll: ScrollView
-    private val sportChoices = listOf(
-        "Athletics", "Badminton", "Cricket", "Football", "Hockey", "Swimming", "Volleyball", "Gymnastics",
-        "Table tennis", "Basketball", "Kabaddi", "Handball", "Wrestling", "Boxing", "Judo", "Archery"
-    ).associateWith { it }
+    private val sportChoices by lazy {
+        PersonalProfile.load(this)?.disciplines?.map { it.name }
+            ?: sports.map { it.name }.sortedByDescending { it == "Athletics" }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -239,11 +241,15 @@ class AssessmentActivity : ComponentActivity() {
 
     private fun entry(station: AssessmentStation, athlete: String, editing: StationAttempt?, reference: StationAttempt?) {
         fun previous(key: String, default: String = "") = reference?.values?.get(key).orEmpty().ifBlank { default }
+        // Preserve the sport of a historical attempt after the owner changes their selection.
+        val priorSport = previous("sport", editing?.values?.get("sport").orEmpty())
+        val selectedSport = priorSport.ifBlank { sportChoices.first() }
+        val choices = (sportChoices + selectedSport).associateWith { it }
         val fields = mutableListOf(
             Field("day", "Assessment date", editing?.values?.get("day") ?: LocalDate.now().toString(), date = true),
             Field("state", "Attempt status", editing?.state?.name ?: AttemptState.CONFIRMED.name,
                 options = AttemptState.entries.associate { it.name to it.label }),
-            Field("sport", "Sport", previous("sport", "Athletics"), options = sportChoices),
+            Field("sport", "Sport", selectedSport, options = choices),
             Field("assessor", "Assessor code", previous("assessor"), placeholder = "COACH-4"),
             Field("protocol", "Protocol version", previous("protocol", "Training v1")),
             Field("surface", "Surface and setup", previous("surface")),
