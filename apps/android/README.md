@@ -1,6 +1,6 @@
 # Prakhar Field for Android
 
-Prakhar runs natively on Android 9 and newer. It opens in Gati Lab and works with a local video or the rear camera. The Sports library contains sixteen separate event workflows. Athletes opens Pragati Darpan, Samarth and local programme coverage.
+Prakhar runs natively on Android 9 and newer. On the home screen, choose **Start session** for Gati Lab or **Import clip** for a local video. Shortcuts also open AR court, Squat check, Samarth, History and Assessments. The Sports library contains sixteen separate event workflows. Athletes opens Pragati Darpan, Samarth and local programme coverage.
 
 [Delivery and test report](../../docs/qa/ANDROID-V02.md) · [Spatial and assessment checks](../../docs/qa/ANDROID-V02-SPATIAL.md) · [Product plan](../../docs/ANDROID-PLAN.md)
 
@@ -19,7 +19,7 @@ The Lite and Full pose packages are verified with SHA-256 and included in the AP
 
 ## Camera, analysis and replay
 
-1. In Gati Lab, choose a movement review. Start a camera session, or use **Import clip** and choose a local video. CameraX live inference uses Lite. Gallery analysis uses Full and reads actual decoder-reported times. Up to 90 samples are analysed from the first 15 seconds.
+1. In Gati Lab, choose a movement review. The setup checkboxes are optional reminders. The step indicator follows capture, review and saving. Start a camera session or use **Import clip** to choose a local video. CameraX live inference uses Lite. Gallery analysis uses Full and reads actual decoder-reported times. Up to 90 samples are analysed from the first 15 seconds.
 2. Tap **Record video** on a supported camera configuration. A consent prompt precedes capture. A silent recording lasts up to 15 seconds and opens for analysis. If the capture finalized before an interruption, **Tools → Recover previous camera take** reopens the available temporary file.
 3. Tap inside the image to mark a fixed 2D zone. Review an entry proposal, or select a supported movement check. In badminton, choose **Tools** to mark the corner and a confirmed return. A controlled floor plan can be calibrated using four measured corners and an independent centre check.
 4. Pin a pose or choose a saved comparable session under **Tools**. The comparison shows both original times. For badminton, mark corner and base on both clips to compare the confirmed phase. Squat comparison uses the knee trace. Open the estimated 3D pose at any suitable frame and drag it or tap **Rotate**.

@@ -12,11 +12,13 @@
         <activity android:name=".development.DevelopmentActivity" android:exported="false" />
         <activity android:name=".SourcePlayerActivity" android:exported="false" />
         <activity android:name=".CalibrationActivity" android:exported="false" />
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".HomeActivity" android:exported="true" android:theme="@style/PrakharHome">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+        <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
