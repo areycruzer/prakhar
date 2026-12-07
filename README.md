@@ -6,6 +6,8 @@ Prakhar connects sport-specific observations with athlete development, coaching 
 
 ## Android field app
 
+[Personal profiles and movement analytics](docs/research/personal-analytics.md) · [What to measure in each sport](docs/research/movement-sports.md)
+
 [Build and install the native APK](apps/android/README.md) · [Read the Android product plan](docs/ANDROID-PLAN.md) · [Inspect the device and clip results](docs/qa/ANDROID.md) · [Compare mobile projects](docs/research/ANDROID.md)
 
 The Android app includes live CameraX capture, local video review, all sixteen sport workflows, athlete development, Samarth, Assessment Day and optional ARCore with simultaneous athlete tracking. It can attach a saved motion review to a sport observation or athlete measurement. The browser remains a companion for research, replay and programme reporting. [Verification, device coverage and release limits](docs/qa/ANDROID-V02.md)

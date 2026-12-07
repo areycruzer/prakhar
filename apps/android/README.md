@@ -4,6 +4,14 @@ Prakhar runs natively on Android 9 and newer. On the home screen, choose **Start
 
 [Delivery and test report](../../docs/qa/ANDROID-V02.md) · [Spatial and assessment checks](../../docs/qa/ANDROID-V02-SPATIAL.md) · [Product plan](../../docs/ANDROID-PLAN.md)
 
+## Personal training
+
+Set up a local nickname, an optional goal, and one or more sports. **Select all** enables the full library. **Edit profile** changes the selection without erasing saved work. The independent coach roster stays available in Athletes.
+
+Use **Live joint** to switch the bilateral readout. Stop capture or import a clip, then select **Analytics** to check a joint, review coverage, and scrub to a frame. **Save review → Add to my progress** links the review to the profile. Enter a consistent setup tag to compare attempts. A new sport session can also be linked through **Add to my progress**. Uncheck this when reviewing another athlete.
+
+Open **My progress** to change the time window, setup or metric and reopen the original evidence. Camera and clip series stay separate. Unassigned legacy records and examples never become personal by matching a name. See the [measurement guide](../../docs/research/personal-analytics.md) and [16-sport matrix](../../docs/research/movement-sports.md) for formulas, research and limitations.
+
 ## Build and install
 
 Use JDK 17 and an Android SDK with Platform 34 and Build Tools 34.0.0. Set ANDROID_HOME or create a local.properties file with the SDK path. Run inside this directory.
@@ -19,8 +27,8 @@ The Lite and Full pose packages are verified with SHA-256 and included in the AP
 
 ## Camera, analysis and replay
 
-1. In Gati Lab, choose a movement review. The setup checkboxes are optional reminders. The step indicator follows capture, review and saving. Start a camera session or use **Import clip** to choose a local video. CameraX live inference uses Lite. Gallery analysis uses Full and reads actual decoder-reported times. Up to 90 samples are analysed from the first 15 seconds.
-2. Tap **Record video** on a supported camera configuration. A consent prompt precedes capture. A silent recording lasts up to 15 seconds and opens for analysis. If the capture finalized before an interruption, **Tools → Recover previous camera take** reopens the available temporary file.
+1. In Gati Lab, choose a movement review. The setup checkboxes are optional reminders. The step indicator follows capture, review and saving. Start a camera session or use **Import clip** to choose a local video. CameraX live inference uses Lite. Gallery analysis uses Full and reads actual decoder-reported times. Up to 360 samples are analysed from the first 60 seconds. The live buffer retains the latest 360 samples.
+2. Tap **Record video** on a supported camera configuration. A consent prompt precedes capture. A silent recording lasts up to 60 seconds and opens for analysis. If the capture finalized before an interruption, **Tools → Recover previous camera take** reopens the available temporary file.
 3. Tap inside the image to mark a fixed 2D zone. Review an entry proposal, or select a supported movement check. In badminton, choose **Tools** to mark the corner and a confirmed return. A controlled floor plan can be calibrated using four measured corners and an independent centre check.
 4. Pin a pose or choose a saved comparable session under **Tools**. The comparison shows both original times. For badminton, mark corner and base on both clips to compare the confirmed phase. Squat comparison uses the knee trace. Open the estimated 3D pose at any suitable frame and drag it or tap **Rotate**.
 5. Use **Save review** to store landmarks and the selected frame index. Keeping sampled images or the original video is optional. Reopen in **History**. A retained original opens in Media3, and sport and athlete evidence can reference the saved review. App-private archives use authenticated encryption via Android Keystore. If an archived original is played, it is temporarily decrypted in app-private cache and cleaned when playback closes.
