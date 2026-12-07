@@ -12,7 +12,8 @@
         <activity android:name=".development.DevelopmentActivity" android:exported="false" />
         <activity android:name=".SourcePlayerActivity" android:exported="false" />
         <activity android:name=".CalibrationActivity" android:exported="false" />
-        <activity android:name=".HomeActivity" android:exported="true" android:theme="@style/PrakharHome">
+        <activity android:name=".PersonalProgressActivity" android:exported="false" />
+        <activity android:name=".HomeActivity" android:exported="true" android:windowSoftInputMode="adjustResize|stateHidden" android:theme="@style/PrakharHome">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
