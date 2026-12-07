@@ -85,10 +85,13 @@ fun entries(samples: List<Sample>, target: Target): List<Long> {
     return times
 }
 
+const val REVIEW_CAPACITY = 360
+const val CLIP_LIMIT_US = 60_000_000L
+
 fun sparseIndex(pts: List<Long>): List<Long> {
-    val sorted = pts.filter { it in 0L until 15_000_000L }.distinct().sorted()
-    if (sorted.size <= 90) return sorted
-    return (0 until 90).map { sorted[(it * (sorted.lastIndex/89.0)).roundToInt()] }
+    val sorted = pts.filter { it in 0L until CLIP_LIMIT_US }.distinct().sorted()
+    if (sorted.size <= REVIEW_CAPACITY) return sorted
+    return (0 until REVIEW_CAPACITY).map { sorted[(it * (sorted.lastIndex.toDouble() / (REVIEW_CAPACITY - 1))).roundToInt()] }
 }
 
 // Conservative review eligibility for this prototype, not an athlete quality score.

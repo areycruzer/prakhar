@@ -4,7 +4,7 @@ import kotlin.math.abs
 
 /** Align comparable angle traces while retaining the original timestamps of both clips. */
 fun alignTraces(a: List<Int?>, b: List<Int?>): Map<Int, Int> {
-    if (a.size !in 5..90 || b.size !in 5..90 || a.any { it == null } || b.any { it == null }) return emptyMap()
+    if (a.size !in 5..REVIEW_CAPACITY || b.size !in 5..REVIEW_CAPACITY || a.any { it == null } || b.any { it == null }) return emptyMap()
     val cost = Array(a.size + 1) { DoubleArray(b.size + 1) { Double.POSITIVE_INFINITY } }
     cost[0][0] = 0.0
     for (i in 1..a.size) for (j in 1..b.size) {

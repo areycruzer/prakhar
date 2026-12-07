@@ -78,8 +78,14 @@ class MainActivity : ComponentActivity() {
     private lateinit var play: Button
     private lateinit var ghost: Button
     private lateinit var save: Button
-    private val sports = listOf("Badminton", "Athletics", "Football", "Cricket", "Squat check", "Samarth")
-    private val labels = listOf("Return to base", "Step into a zone", "Footwork review", "Foot placement", "Knee bend cycles", "Upper-body review")
+    private val sports = motionDrills.map { it.name }
+    private val labels = motionDrills.map { it.focus }
+    private val profile by lazy { PersonalProfile.load(this) }
+    private val available by lazy { availableDrills(profile?.sportIds) }
+    private var takeId = java.util.UUID.randomUUID().toString()
+    private var priorHeader: ReviewHeader? = null
+    private lateinit var insights: Button
+    private var liveChoice = 0
     private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) openClip(uri)
     }
@@ -145,7 +151,7 @@ class MainActivity : ComponentActivity() {
         sport = when (intent.getStringExtra("home_action")) {
             "squat" -> 4
             "samarth" -> 5
-            else -> 0
+            else -> available.first()
         }
         row(48, text("Gati Lab",if(compact) 15 else 18,lime)
             .apply { letterSpacing=.02f; maxLines=1; typeface=Typeface.DEFAULT_BOLD } to 1.24f,
@@ -154,7 +160,7 @@ class MainActivity : ComponentActivity() {
             btn("History") { showHistory() }.fitLabel() to .97f)
         title = btn(sports[sport]+"  ▾") { chooseSport() }.fitLabel()
         task = text(labels[sport],if(compact) 15 else 19).apply { maxLines=2 }
-        row(48, task to 1.55f, title to 1.18f, btn("AR court", action = ::openCourt).fitLabel() to 1f)
+        row(48, task to 1.55f, title to 1.18f, btn("AR court", action = ::openCourt).fitLabel().apply { if (0 !in available) visibility=View.GONE } to 1f)
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         stages = stageLabels.map { label ->
             text(label, 12, soft).apply {
@@ -260,7 +266,21 @@ class MainActivity : ComponentActivity() {
         reviewRow = row(48,play to 1f,ghost to 1f,save to 1.25f)
         record = btn("Record video") { toggleRecording() }.apply { visibility=View.GONE }
         options = btn("Tools") { tools() }
-        row(48,options to 1f, record to 1f)
+        insights = btn("Analytics", true) {
+            if (live) {
+                val choices = MotionAnalytics.liveOptions(sport).toTypedArray()
+                AlertDialog.Builder(this).setTitle("Live joint readout").setSingleChoiceItems(choices, liveChoice) { dialog, index ->
+                    liveChoice = index
+                    dialog.dismiss()
+                    refresh()
+                }.show()
+                return@btn
+            }
+            pause()
+            MotionInsights.show(this, tracks.toList(), sport, scrub.progress) { show(it) }
+        }
+        insights.fitLabel()
+        row(48,options to 1f, insights to 1f, record.fitLabel() to 1f)
         start=btn("Live camera",true) {
             when {
                 live && recording != null -> { toggleRecording() }
@@ -283,7 +303,18 @@ class MainActivity : ComponentActivity() {
         setContentView(root)
         reset()
         if (state == null) {
-            if (intent.action == Intent.ACTION_VIEW) {
+            val review = intent.getStringExtra("personal_review_id")
+            if (review != null && profile != null && intent.action != Intent.ACTION_VIEW) {
+                val token = generation
+                executor.execute {
+                    val row = archive.list().find { it.id == review && it.profileId == profile?.id }
+                    runOnUiThread {
+                        if (!isDestroyed && generation == token) {
+                            if (row != null) openReview(row) else status.text = "This review is unavailable."
+                        }
+                    }
+                }
+            } else if (intent.action == Intent.ACTION_VIEW) {
                 intent.data?.takeIf { it.scheme == "content" }?.let { openClip(it) }
             } else when (intent.getStringExtra("home_action")) {
                 "ar" -> openCourt()
@@ -340,10 +371,12 @@ class MainActivity : ComponentActivity() {
 
     private fun chooseSport() {
         pause()
-        AlertDialog.Builder(this).setTitle("Choose a review").setItems(sports.toTypedArray()) { _, i ->
+        AlertDialog.Builder(this).setTitle("Choose a review").setItems(available.map { sports[it] }.toTypedArray()) { _, position ->
+            val i = available[position]
             if (sport != i || view.target != null || marks != PhaseMarks()) activeReviewId = null
             framing.isChecked = false
             sport=i
+            liveChoice = 0
             title.text=sports[i]+"  ▾"
             task.text=labels[i]
             view.target=null
@@ -354,6 +387,8 @@ class MainActivity : ComponentActivity() {
         }.show()
     }
     private fun reset() {
+        takeId = java.util.UUID.randomUUID().toString()
+        priorHeader = null
         generation++
         recording?.stop()
         recording=null
@@ -392,7 +427,15 @@ class MainActivity : ComponentActivity() {
         refresh()
     }
     private fun append(bitmap: Bitmap, sample: Sample) {
-        if (tracks.size==90) { tracks.removeAt(0); thumbs.removeAt(0) }
+        if (tracks.size==REVIEW_CAPACITY) { tracks.removeAt(0); thumbs.removeAt(0) }
+        // Keep full analysis resolution at inference. Compact only the older replay thumbnails.
+        if (thumbs.size >= 72) {
+            // Downsample two at a time to avoid a single long pause when crossing the threshold.
+            val first = minOf(2 * (thumbs.size - 72), thumbs.size - 24)
+            for (old in first..minOf(first + 1, thumbs.size - 24)) {
+                thumbs[old] = scale(thumbs[old], 192f)
+            }
+        }
         tracks.add(sample)
         thumbs.add(bitmap)
         show(tracks.lastIndex)
@@ -415,6 +458,8 @@ class MainActivity : ComponentActivity() {
                 else -> "Feet visible"
             }
         }
+        insights.visibility = if (reviewing || live) View.VISIBLE else View.GONE
+        insights.text = if (live) "Live joint  ▾" else "Analytics"
         scrub.visibility = if (reviewing) View.VISIBLE else View.GONE
         metricRow.visibility = if (hasSamples) View.VISIBLE else View.GONE
         coverage.visibility = metricRow.visibility
@@ -474,17 +519,22 @@ class MainActivity : ComponentActivity() {
         view.invalidate()
         status.text=when {
             finalizing -> "Finalizing local video…"
-            recording!=null -> "Recording without audio · stop when the drill ends"
+            recording!=null && s==null -> "Recording without audio · 60 s limit"
             s==null && live -> "Waiting for the first camera frame…"
-            s==null -> "Choose the live camera or a clip. Processing stays on this phone."
+            s==null -> "On this phone · first 60 s of clips, latest 360 live samples."
             ambiguous -> "Multiple people detected. Isolate one athlete and retake."
             !running && !eligible -> "Too few usable samples. Retake with one athlete clearly in view."
+            live && view.ghost == null -> MotionAnalytics.liveLabel(s, sport, liveChoice) + when {
+                recording != null -> "  ·  REC 60 s max"
+                tracks.size == REVIEW_CAPACITY -> "  ·  Last $REVIEW_CAPACITY samples"
+                else -> "  ·  Live"
+            }
             !usable(s) -> "No clear ${if (sport==5) "upper body" else "leg view"}. Reframe or choose another sample."
             ref!=null && comparePhase && view.ghost==null -> "Outside the confirmed phase. The reference is hidden."
             ref!=null && view.ghost!=null -> "${if (comparePhase) "Phase" else "Elapsed"} comparison · A ${metrics[0].text} / B ${"%.2f".format(Locale.US,view.ghost!!.time/1000.0)} s"
             view.ghost!=null -> "Blue is the pinned pose. Compare only from a fixed camera."
+            sport >= 6 -> "Open Analytics to inspect joint movement. Confirm drill outcomes in Sports."
             sport==5 -> "Review visible arm movement. No lower-body score."
-            sport==4 && live -> "Keep both knees in view. Stop to review each cycle."
             sport==4 -> "Tap the cycle count to replay each detected movement."
             zone==null -> "Tap the image to mark a fixed target for ankle entries."
             else -> "2D entries only. Tap the count to replay or the image to move the target."
@@ -574,8 +624,8 @@ class MainActivity : ComponentActivity() {
             } catch(e: Exception) { fail(id,"Rear camera unavailable. Try importing a clip.") }
         },ContextCompat.getMainExecutor(this))
     }
-    private fun scale(b:Bitmap):Bitmap {
-        val ratio=min(1f,416f/max(b.width,b.height))
+    private fun scale(b:Bitmap, edge:Float = 416f):Bitmap {
+        val ratio=min(1f,edge/max(b.width,b.height))
         return Bitmap.createScaledBitmap(b,(b.width*ratio).roundToInt().coerceAtLeast(1),
             (b.height*ratio).roundToInt().coerceAtLeast(1),true)
     }
@@ -595,7 +645,7 @@ class MainActivity : ComponentActivity() {
                 val id = generation
                 try {
                     recording=video.output.prepareRecording(this, FileOutputOptions.Builder(file)
-                        .setDurationLimitMillis(15_000).build()).start(ContextCompat.getMainExecutor(this)) { event ->
+                        .setDurationLimitMillis(CLIP_LIMIT_US / 1000).build()).start(ContextCompat.getMainExecutor(this)) { event ->
                         if (event is VideoRecordEvent.Finalize) {
                             if (id != generation || isDestroyed) {
                                 file.delete()
@@ -614,7 +664,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     refresh()
-                    status.text="Recording to this device · 15 second limit"
+                    status.text="Recording to this device · 60 second limit"
                 } catch (_: Exception) {
                     file.delete()
                     status.text="Recording could not start. Check available storage and try again."
@@ -662,6 +712,9 @@ class MainActivity : ComponentActivity() {
     private fun tools() {
         pause()
         val actions = linkedMapOf<String, () -> Unit>()
+        if (profile != null && !running) actions["My progress"] = {
+            startActivity(Intent(this, PersonalProgressActivity::class.java))
+        }
         actions["Assessment stations"] = {
             startActivity(Intent().setClassName(this,"org.prakhar.field.assessment.AssessmentActivity"))
         }
@@ -724,7 +777,7 @@ class MainActivity : ComponentActivity() {
             actions["Step back one sample"] = { show((scrub.progress-1).coerceAtLeast(0)) }
             actions["Step forward one sample"] = { show((scrub.progress+1).coerceAtMost(tracks.lastIndex)) }
             actions["Open as evidence in a sport"] = {
-                val code=listOf("badminton","athletics","football","cricket").getOrNull(sport)
+                val code=motionDrills[sport].id
                 val source=if (clipSource) "Clip" else "Camera"
                 val stamp=activeReviewId?.let { "Motion review $it · ${sample.time} ms" } ?: "$source · ${sample.time} ms · coach review"
                 launchSport(code,stamp)
@@ -796,13 +849,39 @@ class MainActivity : ComponentActivity() {
         if (storing) return
         pause()
         val source=if (clipSource) "Clip" else "Camera"
-        val summary = "$source · ${sports[sport]} · ${metrics[2].text} · ${metrics[0].text}"
+        val window = String.format(Locale.US, "%.2f s", (tracks.last().time - tracks.first().time) / 1000.0)
+        val summary = "$source · ${sports[sport]} · ${metrics[2].text} · $window"
         val options = if (currentUri!=null) arrayOf("Retain sampled images","Retain original video privately")
             else arrayOf("Retain sampled images")
         val checked = BooleanArray(options.size)
-        AlertDialog.Builder(this).setTitle("Save review on this phone?")
+        val owner = profile?.takeIf { sport in available }
+        val include = CheckBox(this).apply {
+            text = "Add to my progress"
+            isChecked = owner != null && (priorHeader == null || priorHeader?.profileId == owner.id)
+        }
+        val setup = EditText(this).apply {
+            hint = "Setup, e.g. side view, tripod A"
+            contentDescription = "Setup tag"
+            setSingleLine()
+            filters = arrayOf(android.text.InputFilter.LengthFilter(72))
+            setText(priorHeader?.setup.orEmpty())
+            isEnabled = include.isChecked
+        }
+        include.setOnCheckedChangeListener { _, checkedNow -> setup.isEnabled = checkedNow }
+        val dialog = AlertDialog.Builder(this).setTitle("Save review on this phone?")
+        if (owner != null) dialog.setView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20.dp,4.dp,20.dp,0)
+            addView(include)
+            addView(TextView(context).apply { text = "For ${owner.name} · repeat the same setup tag to compare sessions." })
+            addView(setup)
+        })
+        dialog
             .setMultiChoiceItems(options,checked) { _, i, value -> checked[i]=value }
             .setNegativeButton("Cancel",null).setPositiveButton("Save") { _,_ ->
+                val profileId = owner?.id?.takeIf { include.isChecked }
+                val setupTag = setup.text.toString().trim()
+                val take = takeId
                 val samples=tracks.toList()
                 val frames=thumbs.toList()
                 val target=view.target
@@ -814,13 +893,16 @@ class MainActivity : ComponentActivity() {
                 storing=true
                 refresh()
                 executor.execute {
-                    val result=runCatching { archive.save(summary,selection,source,samples,frames,target,cursor,checked[0],video,savedMarks) }
+                    val result=runCatching { archive.save(summary,selection,source,samples,frames,target,cursor,checked[0],video,savedMarks,profileId,setupTag,take) }
                     runOnUiThread {
                         if (!isDestroyed) {
                             storing=false
                             val current = generation == originalGeneration && sport == selection &&
                                 view.target == target && marks == savedMarks
-                            if (current && result.isSuccess) activeReviewId = result.getOrThrow().id
+                            if (current && result.isSuccess) {
+                                priorHeader = result.getOrThrow()
+                                activeReviewId = priorHeader?.id
+                            }
                             refresh()
                             val message = if (result.isSuccess) "Saved locally. Open History to review or delete." else
                                 "Could not save the selected evidence. Check storage or try landmarks only."
@@ -843,6 +925,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun openReview(row: ReviewHeader) = readReview(row) { saved ->
+        reset()
+        priorHeader = saved.header
+        takeId = saved.header.takeId
+        currentUri=saved.video
+        activeReviewId=saved.header.id
+        clipSource=saved.header.source=="Clip"
+        sport=saved.header.sport.coerceIn(sports.indices)
+        title.text=sports[sport]+"  ▾"
+        task.text=labels[sport]
+        tracks.addAll(saved.samples)
+        thumbs.addAll(saved.frames)
+        view.target=saved.target
+        marks=saved.marks
+        show(saved.cursor.coerceIn(tracks.indices))
+    }
+
     private fun showHistory() {
         pause()
         val rows=archive.list()
@@ -854,20 +953,7 @@ class MainActivity : ComponentActivity() {
             val row=rows.getOrNull(i)
             AlertDialog.Builder(this).setTitle(choices[i])
                 .setPositiveButton(if(row!=null) "Open" else "Keep") { _,_ ->
-                    if(row!=null) readReview(row) { saved ->
-                        reset()
-                        currentUri=saved.video
-                        activeReviewId=saved.header.id
-                        clipSource=saved.header.source=="Clip"
-                        sport=saved.header.sport.coerceIn(sports.indices)
-                        title.text=sports[sport]+"  ▾"
-                        task.text=labels[sport]
-                        tracks.addAll(saved.samples)
-                        thumbs.addAll(saved.frames)
-                        view.target=saved.target
-                        marks=saved.marks
-                        show(saved.cursor.coerceIn(tracks.indices))
-                    }
+                    if(row!=null) openReview(row)
                 }.setNeutralButton("Delete") { _,_ ->
                     AlertDialog.Builder(this).setTitle("Delete this review and its private evidence?")
                         .setNegativeButton("Keep",null).setPositiveButton("Delete") { _,_ ->

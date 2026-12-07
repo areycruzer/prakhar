@@ -29,11 +29,11 @@ class MotionTest {
         assertTrue(target.contains(Joint(.6f,.5f,1f),1f))
     }
     @Test fun noInventedTimes() {
-        assertEquals(listOf(0L,123L,214L),sparseIndex(listOf(214L,0L,123L,0L,-1L,15_000_000L)))
+        assertEquals(listOf(0L,123L,214L),sparseIndex(listOf(214L,0L,123L,0L,-1L,60_000_000L)))
         assertEquals(65,sparseIndex((0L..64L).map { it*200000 }).size)
-        val full=(0L..479L).map { it*30000 }
+        val full=(0L..1999L).map { it*30000 }
         val idx=sparseIndex(full)
-        assertEquals(90,idx.distinct().size)
+        assertEquals(360,idx.distinct().size)
         assertEquals(full.last(),idx.last())
         assertTrue(full.containsAll(idx))
     }

@@ -15,8 +15,8 @@ fun readIndex(context: Context, uri: Uri): List<Long> {
         }
         extractor.selectTrack(video)
         val pts = mutableListOf<Long>()
-        // A bounded look-ahead accommodates reordered frames near the 15 s cut.
-        while (pts.size < 10000 && extractor.sampleTime in 0L..16_000_000L) {
+        // A bounded look-ahead accommodates reordered frames near the 60 s cut.
+        while (pts.size < 10000 && extractor.sampleTime in 0L..(CLIP_LIMIT_US + 1_000_000L)) {
             pts.add(extractor.sampleTime)
             if (!extractor.advance()) break
         }
